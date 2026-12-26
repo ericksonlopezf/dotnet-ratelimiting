@@ -10,10 +10,6 @@ using Xunit;
 
 namespace EricksonLopez.RateLimiting.Tests;
 
-/// <summary>
-/// Adversarial regression test suite verifying bounded memory protection,
-/// clock skew resistance, reset time computation, and extreme concurrency invariants.
-/// </summary>
 public sealed class AdversarialRegressionTests
 {
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 9, 5, 0, 0, 0, TimeSpan.Zero));

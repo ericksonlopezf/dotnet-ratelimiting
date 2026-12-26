@@ -22,15 +22,15 @@ We integrate native OpenTelemetry metrics using the .NET BCL `System.Diagnostics
 
 1. **Meter Specification**:
    - Meter Name: `"EricksonLopez.RateLimiting"`
-   - Meter Version: `"1.0.0"`
-   - Exposed statically via `RateLimitingMetrics.MeterName` for zero-friction registration in OpenTelemetry builder pipelines (`.AddMeter(RateLimitingMetrics.MeterName)`).
+   - Meter Version: `"2.0.0"`
+   - Exposed statically via `RateLimitingMetrics.MeterName` and `RateLimitingMetrics.MeterVersion` for zero-friction registration in OpenTelemetry builder pipelines (`.AddMeter(RateLimitingMetrics.MeterName)`).
 
 2. **Standard Instruments**:
    - **`rate_limit.requests.total`** (`Counter<long>`):
      - Unit: `"{request}"`
      - Description: Total number of permit evaluation attempts.
      - Dimension Tags:
-       - `limiter.type`: `"sliding_window"`, `"token_bucket"`, `"fixed_window"`, `"concurrency"`, `"composite"`, `"redis_sliding_window"`, `"redis_token_bucket"`
+       - `limiter.type`: `"sliding_window"`, `"token_bucket"`, `"fixed_window"`, `"concurrency"`, `"composite"`, `"redis_sliding_window"`, `"redis_token_bucket"`, `"in_memory_defensive_lockout"`, `"redis_defensive_lockout"`
        - `status`: `"acquired"`, `"rejected"`, `"failed"`
    - **`rate_limit.lease.duration`** (`Histogram<double>`):
      - Unit: `"ms"`
@@ -39,19 +39,21 @@ We integrate native OpenTelemetry metrics using the .NET BCL `System.Diagnostics
        - `limiter.type`
        - `status`
 
-3. **Zero-Allocation Recording via `TagList`**:
-   - Measurements are recorded using `TagList` structs passed by `in` reference:
+3. **Zero-Allocation Recording via Inline `KeyValuePair` Overloads**:
+   - Measurements are recorded using stack-allocated `KeyValuePair<string, object?>` tag arguments passed directly to `Add`/`Record` after listener gating:
      ```csharp
-     var tags = new TagList
+     var typeTag = new KeyValuePair<string, object?>("limiter.type", limiterType);
+     var statusTag = new KeyValuePair<string, object?>("status", status);
+     if (RequestsTotal.Enabled)
      {
-         { "limiter.type", limiterType },
-         { "status", status }
-     };
-     RequestsTotal.Add(1, in tags);
-     LeaseDuration.Record(durationMs, in tags);
+         RequestsTotal.Add(1, typeTag, statusTag);
+     }
+     if (LeaseDuration.Enabled)
+     {
+         LeaseDuration.Record(durationMs, typeTag, statusTag);
+     }
      ```
-   - `TagList` stores up to 8 tag key-value pairs inline without heap allocations.
-   - Durations are calculated using `Stopwatch.GetTimestamp()` and `Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds`, avoiding `DateTimeOffset` arithmetic allocations.
+   - Avoids heap-allocating `object[]` or `TagList` copies, and `RateLimitingMetrics.StartTimestamp()` gates `Stopwatch.GetTimestamp()` on `LeaseDuration.Enabled`.
 
 4. **Zero-Overhead When Unobserved**:
    - If no `MeterListener` or OpenTelemetry exporter is listening to `"EricksonLopez.RateLimiting"`, metric emission checks are short-circuited by the BCL runtime at near-zero CPU cost.

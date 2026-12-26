@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
@@ -17,7 +18,7 @@ public static class RateLimitingMetrics
     /// <summary>
     /// Specifies the version string of the meter, synchronized with the package version.
     /// </summary>
-    public const string MeterVersion = "1.0.0";
+    public const string MeterVersion = "2.0.0";
 
     internal static readonly Meter Meter = new(MeterName, MeterVersion);
 
@@ -40,18 +41,50 @@ public static class RateLimitingMetrics
     /// <summary>
     /// Records a rate limiter permit evaluation attempt and its duration.
     /// </summary>
-    /// <param name="limiterType">The algorithm or classification of the rate limiter</param>
-    /// <param name="status">The outcome status of the evaluation, such as acquired, rejected, or failed</param>
-    /// <param name="durationMs">The elapsed duration of the acquisition attempt in milliseconds</param>
+    /// <param name="limiterType">The algorithm or classification of the rate limiter.</param>
+    /// <param name="status">The outcome status of the evaluation, such as acquired, rejected, or failed.</param>
+    /// <param name="durationMs">The elapsed duration of the acquisition attempt in milliseconds.</param>
     public static void RecordRequest(string limiterType, string status, double durationMs)
     {
-        var tags = new TagList
+        var recordCounter = RequestsTotal.Enabled;
+        var recordHistogram = LeaseDuration.Enabled;
+        if (!recordCounter && !recordHistogram)
         {
-            { "limiter.type", limiterType },
-            { "status", status }
-        };
+            return;
+        }
 
-        RequestsTotal.Add(1, in tags);
-        LeaseDuration.Record(durationMs, in tags);
+        var typeTag = new KeyValuePair<string, object?>("limiter.type", limiterType);
+        var statusTag = new KeyValuePair<string, object?>("status", status);
+
+        if (recordCounter)
+        {
+            RequestsTotal.Add(1, typeTag, statusTag);
+        }
+
+        if (recordHistogram)
+        {
+            LeaseDuration.Record(durationMs, typeTag, statusTag);
+        }
+    }
+
+    /// <summary>
+    /// Captures a high-resolution monotonic starting timestamp only when <see cref="LeaseDuration"/> has active listeners.
+    /// </summary>
+    /// <returns>The current <see cref="Stopwatch"/> timestamp, or <c>0</c> when latency recording is disabled.</returns>
+    public static long StartTimestamp() =>
+        LeaseDuration.Enabled ? Stopwatch.GetTimestamp() : 0L;
+
+    /// <summary>
+    /// Records a rate limiter evaluation attempt and, when <paramref name="startTimestamp"/> is non-zero, its elapsed duration.
+    /// </summary>
+    /// <param name="limiterType">The algorithm or classification of the rate limiter.</param>
+    /// <param name="status">The outcome status of the evaluation, such as acquired, rejected, or failed.</param>
+    /// <param name="startTimestamp">The timestamp returned by <see cref="StartTimestamp"/>.</param>
+    public static void RecordElapsed(string limiterType, string status, long startTimestamp)
+    {
+        var durationMs = startTimestamp != 0L
+            ? Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds
+            : 0.0;
+        RecordRequest(limiterType, status, durationMs);
     }
 }

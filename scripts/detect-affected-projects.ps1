@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 <#
 .SYNOPSIS
     Detects which packages are affected by a Git diff (e.g. Pull Request vs main).
@@ -24,19 +24,19 @@ $shouldRunAll = $RunAll.IsPresent -or ($RunAllMode -eq "true" -or $RunAllMode -e
 $packageMap = [ordered]@{
     "Core" = @{
         patterns = @("src/EricksonLopez.RateLimiting/", "tests/EricksonLopez.RateLimiting.Tests/")
-        config = "stryker-core-config.json"
+        testDir = "tests/EricksonLopez.RateLimiting.Tests"; config = "stryker-core-config.json"
         outputDir = "StrykerOutput/core"
         artifact = "stryker-report-core"
     }
     "AspNetCore" = @{
         patterns = @("src/EricksonLopez.RateLimiting.AspNetCore/", "tests/EricksonLopez.RateLimiting.AspNetCore.Tests/")
-        config = "stryker-aspnetcore-config.json"
+        testDir = "tests/EricksonLopez.RateLimiting.AspNetCore.Tests"; config = "stryker-aspnetcore-config.json"
         outputDir = "StrykerOutput/aspnetcore"
         artifact = "stryker-report-aspnetcore"
     }
     "Redis" = @{
         patterns = @("src/EricksonLopez.RateLimiting.Redis/", "tests/EricksonLopez.RateLimiting.Redis.Tests/")
-        config = "stryker-redis-config.json"
+        testDir = "tests/EricksonLopez.RateLimiting.Redis.Tests"; config = "stryker-redis-config.json"
         outputDir = "StrykerOutput/redis"
         artifact = "stryker-report-redis"
     }
@@ -122,6 +122,7 @@ foreach ($pkg in $packageMap.Keys) {
         $info = $packageMap[$pkg]
         $matrixInclude += [ordered]@{
             name = $pkg
+            "test-dir" = $info.testDir
             config = $info.config
             "output-dir" = $info.outputDir
             "artifact-name" = $info.artifact

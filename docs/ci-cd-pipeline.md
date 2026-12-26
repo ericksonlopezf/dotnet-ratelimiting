@@ -1,48 +1,48 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # CI/CD Pipeline, Quality Gates & Release Architecture
 
 ## 1. Overview & Automation Philosophy
 
-The `EricksonLopez.RateLimiting` CI/CD pipeline enforces enterprise-grade DevSecOps automation, deterministic quality gates, and supply chain security across all supported .NET runtimes (`.NET 8.0`, `.NET 9.0`, and `.NET 10.0`).
+The `EricksonLopez.RateLimiting` CI/CD pipeline enforces automated DevSecOps checks, deterministic quality gates, and supply chain security on `.NET 10.0 LTS` (`net10.0`).
 
 All workflows are located in [`.github/workflows/`](../.github/workflows/) and executed on GitHub-hosted `ubuntu-latest` runners.
 
 ```mermaid
 flowchart TD
     subgraph Triggers
-        PR[Pull Request to main/develop]
-        Push[Push to main]
-        Tag[Tag push: v*.*.*]
-        Cron[Nightly Cron: 03:00 UTC]
+        PR["Pull Request to main/develop"]
+        Push["Push to main"]
+        Tag["Tag push: v*.*.*"]
+        Cron["Nightly Cron: 03:00 UTC"]
     end
 
-    subgraph "CI & Quality Gate (ci.yml)"
-        Comp[Compliance & Rules: verify-compliance.ps1] --> Fmt[dotnet format --verify-no-changes]
-        Fmt --> Build[dotnet build -c Release]
-        Build --> Test[dotnet test --collect: XPlat Code Coverage]
-        Test --> Codecov[Upload to Codecov: ericksonlopezf/dotnet-ratelimiting]
-        Codecov --> Pack[dotnet pack -c Release]
-        Pack --> Integrity[Package Integrity Validation: README + icon check]
+    subgraph "CI and Quality Gate (ci.yml)"
+        Comp["Compliance and Rules: verify-compliance.ps1"] --> Fmt["dotnet format --verify-no-changes"]
+        Fmt --> Build["dotnet build -c Release"]
+        Build --> Test["dotnet test --collect: XPlat Code Coverage"]
+        Test --> Codecov["Upload to Codecov: ericksonlopezf/dotnet-ratelimiting"]
+        Codecov --> Pack["dotnet pack -c Release"]
+        Pack --> Integrity["Package Integrity Validation: README + icon check"]
     end
 
     subgraph "Native AOT Smoke Test (aot-smoke-test.yml)"
-        AotPub[dotnet publish EricksonLopez.RateLimiting.AotSmokeTest -r linux-x64 /p:PublishAot=true] --> AotExec[Execute AOT binary: verify ExitCode 0]
+        AotPub["dotnet publish EricksonLopez.RateLimiting.AotSmokeTest -r linux-x64 /p:PublishAot=true"] --> AotExec["Execute AOT binary: verify ExitCode 0"]
     end
 
     subgraph "Performance Gate (benchmark-regression-gate.yml)"
-        BenchRun[BenchmarkDotNet net10.0] --> BenchAssert[verify-benchmark-gate.ps1: 0 B alloc & <=5% latency]
+        BenchRun["BenchmarkDotNet net10.0"] --> BenchAssert["verify-benchmark-gate.ps1: 0 B alloc and <=5% latency"]
     end
 
     subgraph "Mutation Suite (mutation-testing.yml)"
-        StrykerMatrix[Stryker.NET Matrix: Core, AspNetCore, Redis] --> StrykerThresholds[Thresholds: High 100, Low 98, Break 95]
+        StrykerMatrix["Stryker.NET Matrix: Core, AspNetCore, Redis"] --> StrykerThresholds["Thresholds: High 100, Low 98, Break 95"]
     end
 
     subgraph "Publish Pipeline (publish.yml)"
-        GateCheck[Evaluate Mutation Evidence: verify-mutation-gate.js]
-        GateCheck -- Needs fresh run --> StrykerTrigger[Run Stryker conditionally]
-        GateCheck -- Evidence Valid (TTL <=7d, zero drift) --> PubJob[Build, Strong-Name Sign & Pack]
+        GateCheck["Evaluate Mutation Evidence: verify-mutation-gate.js"]
+        GateCheck -- "Needs fresh run" --> StrykerTrigger["Run Stryker conditionally"]
+        GateCheck -- "Evidence Valid (TTL <=7d, zero drift)" --> PubJob["Build, Strong-Name Sign and Pack"]
         StrykerTrigger --> PubJob
-        PubJob --> NugetPush[Push to NuGet Gallery via API Key]
+        PubJob --> Sigstore["Sigstore Provenance Attestation"]
+        Sigstore --> NugetPush["Push to NuGet Gallery (OIDC NuGet/login)"]
     end
 
     PR --> Comp
@@ -60,7 +60,7 @@ flowchart TD
 
 ## 2. GitHub Actions Workflows & Tooling
 
-The repository maintains five dedicated GitHub Actions workflows, automated Dependabot maintenance, and pinned SDK governance:
+The repository maintains seven dedicated GitHub Actions workflows, automated Dependabot maintenance, and pinned SDK governance:
 
 ### 2.1. CI & Quality Gate (`ci.yml`)
 
@@ -72,16 +72,16 @@ The repository maintains five dedicated GitHub Actions workflows, automated Depe
 * **Environment:**
   * OS: `ubuntu-latest`
   * Timeout: 15 minutes
-  * SDKs: .NET 10.0.x SDK primary, with .NET 8.0.x and 9.0.x runtimes installed
+  * SDK: .NET 10.0.x SDK
 * **Execution Steps:**
   1. **Checkout Code:** Deep fetch (`fetch-depth: 0`).
-  2. **Setup Runtimes:** Installs .NET 10 SDK and runtimes for .NET 8 and 9.
+  2. **Setup Runtime:** Installs .NET 10.0.x SDK.
   3. **Architecture Compliance:** Executes `./scripts/verify-compliance.ps1` to assert kebab-case documentation, zero `[Obsolete]` APIs, canonical MIT headers, One-Type-Per-File invariant, normalized maintainer emails, Native AOT project/workflow gates, README package table parity, and Stryker configuration compliance.
   4. **Code Style Verification:** Runs `dotnet format --verify-no-changes`.
   5. **Restore Dependencies:** Central Package Management restore (`dotnet restore EricksonLopez.RateLimiting.slnx`).
   6. **Build Solution:** Release configuration with strict diagnostics (`TreatWarningsAsErrors=true`, `WarningLevel=5`).
-  7. **Execute Test Suites:** Runs all tests across target frameworks with Coverlet code coverage (`--collect:"XPlat Code Coverage"`).
-  8. **Upload Coverage:** Transmits coverage reports to Codecov (`codecov/codecov-action@v4`) targeting `ericksonlopezf/dotnet-ratelimiting`.
+  7. **Execute Test Suites:** Runs all tests on `net10.0` with Coverlet code coverage (`--collect:"XPlat Code Coverage"`).
+  8. **Upload Coverage:** Transmits coverage reports to Codecov (`codecov/codecov-action@v5.5.5`, `secrets.CODECOV_TOKEN`) targeting `ericksonlopezf/dotnet-ratelimiting` and runs SonarCloud analysis (`ericksonlopezf_dotnet-ratelimiting`, `secrets.SONAR_TOKEN`).
   9. **Validate NuGet Packaging:** Builds `.nupkg` and `.snupkg` packages into `artifacts/`.
   10. **Package Archive Integrity Verification:** A dedicated PowerShell step unzips all 3 generated `.nupkg` packages in a sandbox directory and asserts the physical presence of `README.md` and `icon.png` inside every package.
 
@@ -108,12 +108,12 @@ The repository maintains five dedicated GitHub Actions workflows, automated Depe
   * `workflow_dispatch` with configurable `threshold` input (default: 5%)
 * **Secrets Consumed:** `SNK_KEY` (to sign assemblies before benchmarking)
 * **Execution Steps:**
-  1. Checks out repository and sets up .NET 8, 9, and 10 runtimes.
+  1. Checks out repository and sets up the .NET 10.0.x SDK.
   2. Restores strong-name key `EricksonLopez.snk` from `secrets.SNK_KEY` if configured.
   3. Builds solution in Release mode.
   4. Runs BenchmarkDotNet against `benchmarks/EricksonLopez.RateLimiting.Benchmarks` targeting `net10.0` with `--job short --exporters json --memory`.
   5. Evaluates `./scripts/verify-benchmark-gate.ps1`:
-     * **Heap Allocation Invariant:** Asserts 0 B allocated on all combinators matching `^(Bind|Map|Tap|ZeroAlloc|.*_TState.*)`.
+     * **Heap Allocation Invariant:** Asserts 0 B allocated on all benchmarks matching `ZeroAllocPattern` in `benchmarks/results/baseline.json` (`^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*|.*_TryAcquire$|.*_ZeroAllocation$)`).
      * **Latency Regression Threshold:** Asserts mean latency does not regress $> 5.0\%$ compared to `benchmarks/results/baseline.json`.
   6. Uploads PR benchmark results as workflow artifact (retained 30 days).
 
@@ -142,15 +142,27 @@ The repository maintains five dedicated GitHub Actions workflows, automated Depe
   * `push` with tags matching `v*.*.*`
   * `workflow_dispatch` with optional version input
 * **Secrets Consumed:**
-  * `SNK_KEY`: Base64-encoded strong naming key for assembly signing.
-  * `NUGET_API_KEY`: API key for publishing to NuGet Gallery.
+  * `SNK_KEY`: Base64-encoded strong naming private key (`PublicSign=false` for release signing).
+  * `CODECOV_TOKEN`: Optional upload token for publish-gate coverage.
 * **Three-Stage Release Pipeline:**
-  1. **Job 1 (`mutation-gate-check`):** Executes `scripts/verify-mutation-gate.js` using `actions/github-script@v7`. Inspects recent commits on `main` for fresh Stryker mutation status. Verifies:
+  1. **Job 1 (`mutation-gate-check`):** Executes `scripts/verify-mutation-gate.js` using `actions/github-script@v7.1.0`. Inspects recent commits on `main` for fresh Stryker mutation status. Verifies:
      * Report age does not exceed 7 days (`MAX_REPORT_AGE_DAYS = 7`).
      * Zero production code drift in `src/` between the evaluated commit and target tag commit.
      * Previous mutation score satisfied the break threshold ($\ge 95\%$).
   2. **Job 2 (`stryker-gate`):** If no valid report exists or code drift is detected, conditionally invokes `mutation-testing.yml` before publishing is allowed.
-  3. **Job 3 (`publish`):** Restores `EricksonLopez.snk`, builds Release packages, packs `.nupkg` and `.snupkg`, and pushes to NuGet Gallery using `--skip-duplicate`.
+  3. **Job 3 (`publish`):** Restores `EricksonLopez.snk`, builds Release packages, runs tests, packs `.nupkg` and `.snupkg`, generates Sigstore build provenance attestations (`actions/attest-build-provenance@v2.4.0`), authenticates to NuGet.org via **NuGet Trusted Publishing (OIDC)** (`NuGet/login@v1.2.0` — no static NuGet API keys), pushes with `--skip-duplicate`, and creates a GitHub Release on tags (`softprops/action-gh-release@v2.6.2`).
+
+### 2.6. Release Please (`release-please.yml`)
+
+* **File:** [`.github/workflows/release-please.yml`](../.github/workflows/release-please.yml)
+* **Triggers:** `push` to `main`.
+* **Execution:** Runs `googleapis/release-please-action@v4.4.1` against `.release-please-config.json` / `.release-please-manifest.json` (`skip-changelog` enabled) and triggers `publish.yml` via `workflow_dispatch` when a release is created.
+
+### 2.7. Repository Compliance Gate (`repo-compliance.yml`)
+
+* **File:** [`.github/workflows/repo-compliance.yml`](../.github/workflows/repo-compliance.yml)
+* **Triggers:** `push` (`main`), `pull_request` (`main`), `workflow_dispatch`.
+* **Execution:** Runs `./scripts/verify-compliance.ps1`, `dotnet restore`, `dotnet build -c Release`, `dotnet format --verify-no-changes`, `dotnet test`, and `dotnet pack`.
 
 ---
 
@@ -162,8 +174,9 @@ The workspace pins the build environment to the .NET 10 SDK with feature band ro
 ```json
 {
   "sdk": {
-    "version": "10.0.400",
-    "rollForward": "latestFeature"
+    "version": "10.0.100",
+    "rollForward": "latestFeature",
+    "allowPrerelease": false
   }
 }
 ```
@@ -178,22 +191,28 @@ Build settings are centrally declared in [`Directory.Build.props`](../Directory.
 
 | Property | Setting | Rationale |
 |---|---|---|
-| `<TargetFrameworks>` | `net8.0;net9.0;net10.0` | Simultaneous multi-targeting for LTS and modern STS runtimes. |
-| `<LangVersion>` | `latest` | Unlocks modern C# 13/14 language features (ref structs, primary constructors). |
+| `<TargetFramework>` | `net10.0` | Pure `.NET 10 LTS` runtime floor with zero legacy polyfills. |
+| `<LangVersion>` | `14.0` | Explicitly pins C# 14 language semantics across SDK bands. |
+| `<ImplicitUsings>` | `disable` | Enforces explicit `using` imports in every compilation unit. |
 | `<Nullable>` | `enable` | Compile-time null-safety across all projects. |
 | `<TreatWarningsAsErrors>` | `true` | Zero-warning policy across all projects and build configurations. |
 | `<WarningLevel>` | `5` | Highest warning level for Roslyn diagnostics. |
-| `<AnalysisLevel>` | `latest-recommended` | Enforces Microsoft code analysis rules. |
+| `<AnalysisLevel>` | `10.0-recommended` | Pins .NET 10 Microsoft code analysis rules deterministically. |
 | `<IsAotCompatible>` | `true` | Enforces Native AOT compiler analysis. |
 | `<EnableTrimAnalyzer>` | `true` | Detects IL trimming incompatibilities at compile time. |
 
 ### Assembly Strong-Name Signing
 
 Assemblies are strongly signed using `EricksonLopez.snk`:
-- Declared in `Directory.Build.props`:
+- Declared in `Directory.Build.props` (using `PublicSign` on Release when `SNK_KEY` is absent, full signing in CI when `SNK_KEY` is restored, and disabled under `STRYKER_MUTATION_RUN=true`):
   ```xml
-  <SignAssembly Condition="Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk')">true</SignAssembly>
-  <AssemblyOriginatorKeyFile Condition="Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk')">$(MSBuildThisFileDirectory)EricksonLopez.snk</AssemblyOriginatorKeyFile>
+  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' == 'true'">false</SignAssembly>
+  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' != 'true' and Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk') and '$(Configuration)' != 'Debug'">true</SignAssembly>
+  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' != 'true' and '$(Configuration)' == 'Debug' and '$(SNK_KEY)' == ''">false</SignAssembly>
+  <AssemblyOriginatorKeyFile Condition="'$(SignAssembly)' == 'true' and Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk')">$(MSBuildThisFileDirectory)EricksonLopez.snk</AssemblyOriginatorKeyFile>
+  <PublicSign Condition="'$(STRYKER_MUTATION_RUN)' == 'true'">false</PublicSign>
+  <PublicSign Condition="'$(SignAssembly)' == 'true' and '$(PublicSign)' == '' and '$(SNK_KEY)' == ''">true</PublicSign>
+  <PublicSign Condition="'$(SignAssembly)' != 'true'">false</PublicSign>
   <PublicKey Condition="'$(SignAssembly)' == 'true'">0024000004800000940000000602000000240000525341310004000001000100655c867cb6d2e3a8d53e10d858994a49ea6b428de6e1e2eec19c71f0409345a7bf1649e9208282982347d90153f237f1aef003468e4a913598faa0b96815de53ede401790587fef88c7869884cdbf4372e74a44facf7dd6995e9b832285f8c548f531e1886d6712632139b617cd4f13988021b7cc32b5c3af18f52e19ae2a6cc</PublicKey>
   ```
 - The public key is propagated automatically to `InternalsVisibleTo` declarations without manual string repetition.
@@ -213,7 +232,7 @@ Assemblies are strongly signed using `EricksonLopez.snk`:
 │ Native AOT Executable│ dotnet publish AOT   │ 0 Trim Warnings, Exit 0  │
 │ Mutation Testing     │ Stryker.NET          │ Break: 95%, High: 100%   │
 │ Benchmark Regression │ BenchmarkDotNet      │ 0 B Alloc, <=5% Latency  │
-│ Architecture Rules   │ NetArchTest.Rules    │ Sealed types, Tier rules │
+│ Architecture Rules   │ System.Reflection    │ Sealed types, Tier rules │
 │ Compliance Audit     │ verify-compliance.ps1│ MIT headers, kebab-case  │
 │ Package Integrity    │ CI PowerShell unarch │ README + icon verification│
 └──────────────────────┴──────────────────────┴──────────────────────────┘
@@ -225,7 +244,7 @@ Assemblies are strongly signed using `EricksonLopez.snk`:
 
 * **Active Branches:**
   * `main`: Production release branch. All PRs must pass CI, benchmark gate, and compliance checks.
-  * `develop`: Integration branch evaluated in benchmark regression triggers.
+  * `develop`: Optional PR target branch monitored by `benchmark-regression-gate.yml` triggers.
 * **Release Flow:**
   1. A Git release tag matching `v*.*.*` (e.g., `v1.0.0`) is pushed to `main`.
   2. `publish.yml` executes `scripts/verify-mutation-gate.js` to assert fresh mutation evidence.

@@ -17,7 +17,7 @@ assignees: "ericksonlopezf"
 **Version:** <!-- e.g. 1.2.0 -->
 
 ## Environment & Runtime
-- **.NET SDK / Runtime:** <!-- e.g. .NET 10.0.11, .NET 9.0.2, .NET 8.0.13 -->
+- **.NET SDK / Runtime:** <!-- e.g. .NET 10.0.11 -->
 - **Operating System:** <!-- e.g. Ubuntu 24.04, Windows 11, Alpine Linux -->
 - **Architecture:** <!-- e.g. x64, arm64 -->
 - **Redis Server Version (if applicable):** <!-- e.g. Redis 7.2, Dragonfly, KeyDB -->

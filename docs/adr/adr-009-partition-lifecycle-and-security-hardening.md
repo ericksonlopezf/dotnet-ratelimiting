@@ -32,7 +32,7 @@ We implement a comprehensive security hardening and partition lifecycle architec
      ```csharp
      if (permits > _limit || _currentCount > _limit - permits)
      {
-         return RateLimitLease.Rejected(...);
+         return RateLimitLease.Rejected(retryAfter, resetTime, _limit, remainingPermits: Math.Max(0, _limit - _currentCount));
      }
      ```
    - Enforced across `FixedWindowPartition`, `SlidingWindowPartition`, and `ConcurrencyPartition`.

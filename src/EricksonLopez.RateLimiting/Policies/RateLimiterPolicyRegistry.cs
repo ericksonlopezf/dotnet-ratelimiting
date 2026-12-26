@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Concurrent;
+using System.Threading;
 
 namespace EricksonLopez.RateLimiting.Policies;
 
@@ -10,9 +11,14 @@ namespace EricksonLopez.RateLimiting.Policies;
 public sealed class RateLimiterPolicyRegistry : IRateLimiterPolicyRegistry
 {
     private readonly ConcurrentDictionary<string, IRateLimiter> _policies = new(StringComparer.OrdinalIgnoreCase);
+    private IRateLimiter? _defaultLimiter;
 
     /// <inheritdoc />
-    public IRateLimiter? DefaultLimiter { get; set; }
+    public IRateLimiter? DefaultLimiter
+    {
+        get => Volatile.Read(ref _defaultLimiter);
+        set => Volatile.Write(ref _defaultLimiter, value);
+    }
 
     /// <inheritdoc />
     public void Register(string name, IRateLimiter limiter)

@@ -137,49 +137,51 @@ public sealed class RateLimitingRedisServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddRedisRateLimiting_RegistersConnectionFactoryDescriptor_FactoryInvokesConnect()
+    public async Task AddRedisRateLimiting_RegistersResilientFactoryDescriptor_DefersConnectionToAcquireAsync()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddRedisRateLimiting(opts =>
         {
-            opts.Configuration = "127.0.0.1:1,abortConnect=true,connectTimeout=50";
+            opts.Configuration = "127.0.0.1:1,abortConnect=true,connectTimeout=50,connectRetry=0";
         });
-
-        var descriptor = System.Linq.Enumerable.FirstOrDefault(services, d => d.ServiceType == typeof(IConnectionMultiplexer));
-        descriptor.Should().NotBeNull();
-        descriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton);
-        descriptor.ImplementationFactory.Should().NotBeNull();
 
         var limiterDescriptor = System.Linq.Enumerable.FirstOrDefault(services, d => d.ServiceType == typeof(IRateLimiter));
         limiterDescriptor.Should().NotBeNull();
-        limiterDescriptor!.ImplementationType.Should().Be<RedisSlidingWindowRateLimiter>();
+        limiterDescriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton);
+        limiterDescriptor.ImplementationFactory.Should().NotBeNull();
 
-        using var sp = services.BuildServiceProvider();
-        var act = () => descriptor.ImplementationFactory!(sp);
-        act.Should().Throw<RedisConnectionException>();
+        await using var sp = services.BuildServiceProvider();
+        var limiter = sp.GetRequiredService<IRateLimiter>();
+        limiter.Should().BeOfType<RedisSlidingWindowRateLimiter>();
+
+        var result = await limiter.AcquireAsync("k", 1);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(RateLimitingErrorCodes.ConnectionFailedCode);
     }
 
     [Fact]
-    public void AddRedisTokenBucketRateLimiting_RegistersConnectionFactoryDescriptor_FactoryInvokesConnect()
+    public async Task AddRedisTokenBucketRateLimiting_RegistersResilientFactoryDescriptor_DefersConnectionToAcquireAsync()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddRedisTokenBucketRateLimiting(opts =>
         {
-            opts.Configuration = "127.0.0.1:1,abortConnect=true,connectTimeout=50";
+            opts.Configuration = "127.0.0.1:1,abortConnect=true,connectTimeout=50,connectRetry=0";
         });
-
-        var descriptor = System.Linq.Enumerable.FirstOrDefault(services, d => d.ServiceType == typeof(IConnectionMultiplexer));
-        descriptor.Should().NotBeNull();
-        descriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton);
-        descriptor.ImplementationFactory.Should().NotBeNull();
 
         var limiterDescriptor = System.Linq.Enumerable.FirstOrDefault(services, d => d.ServiceType == typeof(IRateLimiter));
         limiterDescriptor.Should().NotBeNull();
-        limiterDescriptor!.ImplementationType.Should().Be<RedisTokenBucketRateLimiter>();
+        limiterDescriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton);
+        limiterDescriptor.ImplementationFactory.Should().NotBeNull();
 
-        using var sp = services.BuildServiceProvider();
-        var act = () => descriptor.ImplementationFactory!(sp);
-        act.Should().Throw<RedisConnectionException>();
+        await using var sp = services.BuildServiceProvider();
+        var limiter = sp.GetRequiredService<IRateLimiter>();
+        limiter.Should().BeOfType<RedisTokenBucketRateLimiter>();
+
+        var result = await limiter.AcquireAsync("k", 1);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(RateLimitingErrorCodes.ConnectionFailedCode);
     }
 
     [Fact]

@@ -269,5 +269,42 @@ function createMockCore() {
     console.log('✅ Test 8 Passed: Point 4 (Sub-break score) triggers conditional Stryker');
   }
 
-  console.log('\n🎉 ALL 8 TESTS PASSED SUCCESSFULLY!');
+  // Test 9: Skipped run ('state: success' without numeric % score) MUST NOT pass as 100.0%
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'test-repo' },
+      sha: 'skippedSha0009'
+    };
+    const freshDate = new Date().toISOString();
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'skippedSha0009', commit: { committer: { date: freshDate } } }]
+          }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [{
+                context: 'mutation-testing/stryker',
+                state: 'success',
+                description: 'Skipped - No packages affected by changes',
+                updated_at: freshDate
+              }]
+            }
+          })
+        },
+        actions: {
+          listWorkflowRuns: async () => ({ data: { workflow_runs: [] } })
+        }
+      }
+    };
+
+    const mockCore = createMockCore();
+    const result = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(result.needsStryker, true, 'Skipped status without numeric % score must require Stryker execution');
+    assert.strictEqual(result.canProceed, false, 'Skipped status without numeric % score must NOT bypass release gate');
+    console.log('✅ Test 9 Passed: Skipped status without numeric percentage triggers Stryker instead of defaulting to 100%');
+  }
+
+  console.log('\n🎉 ALL 9 TESTS PASSED SUCCESSFULLY!');
 })();

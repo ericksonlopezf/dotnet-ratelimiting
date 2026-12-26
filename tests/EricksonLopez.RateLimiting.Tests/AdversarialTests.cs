@@ -9,10 +9,6 @@ using Xunit;
 
 namespace EricksonLopez.RateLimiting.Tests;
 
-/// <summary>
-/// Adversarial attack suite attempting to break rate limiting invariants:
-/// integer overflow, lease double disposal, unbounded cardinality, and clock anomalies.
-/// </summary>
 public sealed class AdversarialTests
 {
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 9, 4, 12, 0, 0, TimeSpan.Zero));

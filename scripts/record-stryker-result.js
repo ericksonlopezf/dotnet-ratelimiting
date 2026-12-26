@@ -76,10 +76,10 @@ function main() {
   }
 
   const passedGate = score >= thresholds.break && foundReport;
-  let statusLabel = '❌ FAILED';
-  if (score >= thresholds.high) statusLabel = '✅ HIGH';
-  else if (score >= thresholds.low) statusLabel = '🟡 LOW';
-  else if (score >= thresholds.break) statusLabel = '🟠 WARNING';
+  let statusLabel = 'FAILED';
+  if (score >= thresholds.high) statusLabel = 'HIGH';
+  else if (score >= thresholds.low) statusLabel = 'LOW';
+  else if (score >= thresholds.break) statusLabel = 'WARNING';
 
   const sha = process.env.GITHUB_SHA || 'unknown';
   const repo = process.env.GITHUB_REPOSITORY || '';

@@ -1,4 +1,3 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # Contributor Covenant Code of Conduct
 
 ## Our Pledge

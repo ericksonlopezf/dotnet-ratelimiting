@@ -15,7 +15,7 @@ We required an in-memory concurrency rate limiter that:
 1. Enforces strict limits on concurrent in-flight executions per partition key.
 2. Rejects incoming requests immediately when capacity is reached (zero queueing, bounded latency).
 3. Preserves zero heap allocation using `readonly record struct RateLimitLease : IDisposable`.
-4. Integrates seamlessly into ASP.NET Core middleware pipelines via standard C# `using var lease` scoping.
+4. Integrates directly into ASP.NET Core middleware pipelines via standard C# `using var lease` scoping.
 
 ## Decision
 We implement `ConcurrencyRateLimiter` and enhance `RateLimitLease` with deterministic struct-based disposal:

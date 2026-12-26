@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>EricksonLopez.RateLimiting</AssemblyName>
     <RootNamespace>EricksonLopez.RateLimiting</RootNamespace>
     <PackageId>EricksonLopez.RateLimiting</PackageId>
@@ -14,6 +14,7 @@
     <PackageReference Include="EricksonLopez.Result" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 
   <ItemGroup>

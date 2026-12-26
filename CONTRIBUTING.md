@@ -1,7 +1,6 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # Contributing to EricksonLopez.RateLimiting
 
-Thank you for your interest in contributing to `EricksonLopez.RateLimiting`! We welcome contributions that align with our high standards for performance, thread safety, zero allocations, and enterprise-grade reliability.
+Contributions to `EricksonLopez.RateLimiting` must satisfy the repository invariants for zero-allocation hot paths, lock-free or bounded thread safety, Native AOT compatibility, and explicit `Result<T>` error contracts.
 
 ---
 
@@ -23,7 +22,7 @@ Before submitting code, ensure your changes adhere to these core principles:
 ## Development & Verification Workflow
 
 ### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (builds and tests across `net8.0`, `net9.0`, and `net10.0`)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (builds and tests on `net10.0` LTS)
 - PowerShell 7+ (`pwsh`) or Windows PowerShell
 - Docker (optional, for running local Redis testing instances)
 
@@ -44,7 +43,7 @@ dotnet format --verify-no-changes
 # 4. Run automated architecture and compliance checks
 pwsh ./scripts/verify-compliance.ps1
 
-# 5. Run all test suites across all target frameworks with code coverage collection
+# 5. Run all test suites on net10.0 with code coverage collection
 dotnet test EricksonLopez.RateLimiting.slnx --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage"
 
 # 6. Validate NuGet packaging and package integrity

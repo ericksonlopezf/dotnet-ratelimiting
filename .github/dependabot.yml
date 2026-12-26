@@ -5,24 +5,19 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "03:00"
-    open-pull-requests-limit: 10
-    commit-message:
-      prefix: "build(deps)"
-    labels:
-      - "dependencies"
-      - "area-nuget"
-
+    ignore:
+      - dependency-name: "Microsoft.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "System.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Npgsql*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        versions: [">= 5.10.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-    open-pull-requests-limit: 10
-    commit-message:
-      prefix: "build(ci)"
-    labels:
-      - "dependencies"
-      - "area-ci"
+      interval: "monthly"
+    ignore:
+      - dependency-name: "googleapis/release-please-action"
+        versions: [">= 5.0.0"]

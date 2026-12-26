@@ -155,4 +155,21 @@ public sealed class RateLimitLeaseTests
         lease.ResetTime.Should().Be(reset);
         lease.DisposeAction.Should().BeNull();
     }
+
+    [Fact]
+    public void Successful_WithResetTimeAndLimit_InitializesCorrectly()
+    {
+        var reset = DateTimeOffset.UtcNow.AddMinutes(5);
+        var lease = RateLimitLease.Successful(
+            remainingPermits: 4,
+            resetTime: reset,
+            limit: 10);
+
+        lease.IsAcquired.Should().BeTrue();
+        lease.RemainingPermits.Should().Be(4);
+        lease.ResetTime.Should().Be(reset);
+        lease.Limit.Should().Be(10);
+        lease.RetryAfter.Should().BeNull();
+        lease.DisposeAction.Should().BeNull();
+    }
 }

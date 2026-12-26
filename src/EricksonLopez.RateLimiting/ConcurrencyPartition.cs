@@ -57,20 +57,22 @@ internal sealed class ConcurrencyPartition
         }
     }
 
-    public void Release(int permits)
+    public void Release(int permits) => _ = ReleaseAndCheckIdle(permits);
+
+    public bool ReleaseAndCheckIdle(int permits)
     {
         while (true)
         {
             var current = Volatile.Read(ref _activePermits);
             if (current == _retiredState)
             {
-                break;
+                return false;
             }
 
             var next = Math.Max(0, current - permits);
             if (Interlocked.CompareExchange(ref _activePermits, next, current) == current)
             {
-                break;
+                return next == 0;
             }
         }
     }

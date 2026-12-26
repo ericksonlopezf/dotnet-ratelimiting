@@ -27,11 +27,7 @@ _ReSharper*/
 .vscode/
 
 ## ============================================================================
-## AI Coding Tools & Workspaces
 ## ============================================================================
-.gemini/
-.system_generated/
-.antigravity/
 
 ## ============================================================================
 ## .NET Build Outputs
@@ -127,3 +123,5 @@ $RECYCLE.BIN/
 *.dmp
 *.mdmp
 *.crashreport
+!EricksonLopez.snk
+.agents/

@@ -13,9 +13,6 @@ using Xunit;
 
 namespace EricksonLopez.RateLimiting.Redis.Tests;
 
-/// <summary>
-/// Unit tests for <see cref="RedisSlidingWindowRateLimiter"/> using a mocked <see cref="IConnectionMultiplexer"/>.
-/// </summary>
 public sealed class RedisSlidingWindowRateLimiterTests
 {
     private readonly IConnectionMultiplexer _multiplexer = Substitute.For<IConnectionMultiplexer>();

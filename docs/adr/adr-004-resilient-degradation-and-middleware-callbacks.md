@@ -22,9 +22,9 @@ We implement an explicit fail-safe degradation lifecycle and configurable delega
 
 2. **Middleware Failure Handling**:
    - When `leaseResult.IsFailure`:
-     - **Custom Callback**: If `OnRedisFailure` (`Func<HttpContext, Error, CancellationToken, Task>`) is defined, it is invoked immediately. The middleware then returns without calling `_next` — the callback is responsible for writing the HTTP response or otherwise completing the request. To allow the request to proceed after observability work, do not define `OnRedisFailure` and rely on the `FailClosed` setting instead.
-     - **Fail-Open (Default, `FailClosed = false`)**: If no callback is defined, the request is permitted to proceed down the pipeline (`await _next(context)`). This guarantees high availability during caching infrastructure disruptions.
-     - **Fail-Closed (`FailClosed = true`)**: If configured, rejected requests terminate with HTTP `503 Service Unavailable` and structured error JSON (`RateLimit.Redis.ConnectionFailed`). Use `RateLimitingErrorCodes.ConnectionFailedCode` to match this code programmatically.
+     - **Custom Callback (`OnInfrastructureFailure` / `OnRedisFailure`)**: If `OnInfrastructureFailure` (preferred) or compatibility alias `OnRedisFailure` (`Func<HttpContext, Error, CancellationToken, Task>`) is defined, it executes first. The middleware short-circuits only if the callback starts the response (`context.Response.HasStarted`), writes to a seekable response body, changes `StatusCode`, sets `StatusCode >= 400`, or `FailClosed == true`. When `FailClosed == false` and the callback only emits diagnostic headers or logs without writing a terminal response, execution proceeds to `await _next(context)`.
+     - **Fail-Open (Default, `FailClosed = false`)**: If no failure callback terminates the response, the request is permitted to proceed down the pipeline (`await _next(context)`). This guarantees high availability during caching infrastructure disruptions.
+     - **Fail-Closed (`FailClosed = true`)**: If configured (and the callback did not already terminate the response), rejected requests terminate with HTTP `503 Service Unavailable` and structured error JSON (`RateLimit.Redis.ConnectionFailed`). Use `RateLimitingErrorCodes.ConnectionFailedCode` to match this code programmatically.
 
 3. **Rejection Customization (`OnRejected`)**:
    - When a lease is rejected (`lease.IsAcquired == false`):
@@ -36,14 +36,14 @@ We implement an explicit fail-safe degradation lifecycle and configurable delega
      - If `OnRejected` is null, the middleware writes standard RFC 6585 JSON with HTTP `429 Too Many Requests`.
 
 4. **Empty Key Guard**:
-   - If `PartitionKeyResolver(context)` evaluates to null or whitespace, the middleware automatically substitutes `"anonymous"`, preventing null-key reference exceptions or Redis key format corruption.
+   - If `PartitionKeyResolver(context)` evaluates to null or empty (`string.IsNullOrEmpty(partitionKey)`), the middleware automatically substitutes `"anonymous"`, preventing null-key reference exceptions or Redis key format corruption.
 
 ## Consequences
 
 ### Positive
 - **High Availability by Default**: Prevents caching layer blips from escalating into full API outages.
 - **Operational Visibility**: Guarantees platform engineers can observe and alert on infrastructure degradation via callbacks and metrics.
-- **RFC 7807 Compliance**: Consumers can seamlessly adhere to enterprise API error formats.
+- **RFC 7807 Compliance**: Consumers can emit standardized RFC 7807 API error responses directly.
 
 ### Negative
 - Operating in fail-open mode during an outage temporarily permits traffic beyond configured quotas until Redis connectivity recovers.
