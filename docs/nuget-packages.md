@@ -1,4 +1,3 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # NuGet Packages, Public API Surface & Compatibility Matrix
 
 ## 1. Overview & Ecosystem Architecture
@@ -7,19 +6,17 @@
 
 ```mermaid
 flowchart TD
-    Core["EricksonLopez.RateLimiting (Tier 0 Core)<br/>• IRateLimiter & RateLimitLease<br/>• In-Memory Algorithms<br/>• Named Policy Registry<br/>• OpenTelemetry Instrumentation"]
-    
-    AspNetCore["EricksonLopez.RateLimiting.AspNetCore (Tier 1 HTTP)<br/>• RateLimitingMiddleware<br/>• Endpoint Routing Metadata<br/>• IETF Standard Headers"]
-    
-    Redis["EricksonLopez.RateLimiting.Redis (Tier 1 Distributed)<br/>• RedisSlidingWindowRateLimiter<br/>• RedisTokenBucketRateLimiter<br/>• Atomic Lua Scripts"]
+    Core["EricksonLopez.RateLimiting (Tier 0 Core)"]
+    AspNetCore["EricksonLopez.RateLimiting.AspNetCore (Tier 1 HTTP)"]
+    Redis["EricksonLopez.RateLimiting.Redis (Tier 1 Distributed)"]
 
     ResultPkg["EricksonLopez.Result (External)"] --> Core
     MSLogging["Microsoft.Extensions.Logging.Abstractions"] --> Core
     MSDI["Microsoft.Extensions.DependencyInjection.Abstractions"] --> Core
-    
+
     Core --> AspNetCore
     Core --> Redis
-    
+
     StackExchangeRedis["StackExchange.Redis"] --> Redis
     MSOptions["Microsoft.Extensions.Options"] --> Redis
     AspNetCoreApp["Microsoft.AspNetCore.App (FrameworkReference)"] --> AspNetCore
@@ -29,11 +26,11 @@ flowchart TD
 
 ## 2. Published Package Matrix
 
-| Package Identifier | Target Frameworks | Packable | Current Version | Output Artifacts |
+| Package Identifier | Target Framework | Packable | Current Version | Output Artifacts |
 |---|---|:---:|:---:|---|
-| **`EricksonLopez.RateLimiting`** | `net8.0;net9.0;net10.0` | ✅ `true` | `1.0.0` | `.nupkg`, `.snupkg` |
-| **`EricksonLopez.RateLimiting.AspNetCore`** | `net8.0;net9.0;net10.0` | ✅ `true` | `1.0.0` | `.nupkg`, `.snupkg` |
-| **`EricksonLopez.RateLimiting.Redis`** | `net8.0;net9.0;net10.0` | ✅ `true` | `1.0.0` | `.nupkg`, `.snupkg` |
+| **`EricksonLopez.RateLimiting`** | `net10.0` | ✅ `true` | `2.0.0` | `.nupkg`, `.snupkg` |
+| **`EricksonLopez.RateLimiting.AspNetCore`** | `net10.0` | ✅ `true` | `2.0.0` | `.nupkg`, `.snupkg` |
+| **`EricksonLopez.RateLimiting.Redis`** | `net10.0` | ✅ `true` | `2.0.0` | `.nupkg`, `.snupkg` |
 
 ---
 
@@ -43,213 +40,88 @@ All external dependency versions are centrally governed in [`Directory.Packages.
 
 | Dependency Package | Centrally Pinned Version | Consuming Projects | Purpose |
 |---|:---:|---|---|
-| `Microsoft.SourceLink.GitHub` | `8.0.0` | Global (`Directory.Build.props`) | Git commit SourceLink embedding |
-| `EricksonLopez.Result` | `2.0.0` | Core, Redis | Railway-oriented error handling |
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | `10.0.11` | Core, Redis | DI service registration abstractions |
-| `Microsoft.Extensions.DependencyInjection` | `10.0.11` | Tests, Samples | DI container implementation |
-| `Microsoft.Extensions.Logging.Abstractions` | `10.0.11` | Core, Redis | High-performance logging interfaces |
-| `Microsoft.Extensions.Logging` | `10.0.11` | Samples | Logging implementation |
-| `Microsoft.Extensions.Options` | `10.0.11` | Redis | Strongly typed options pattern |
-| `Microsoft.Extensions.TimeProvider.Testing` | `10.1.0` | Tests | `FakeTimeProvider` testability |
-| `StackExchange.Redis` | `2.8.47` | Redis | Distributed Redis Lua script execution |
-| `System.Threading.RateLimiting` | `10.0.11` | Benchmarks | BCL baseline comparison |
-| `Microsoft.NET.Test.Sdk` | `18.9.0` | Tests | Test runner host |
+| `Microsoft.SourceLink.GitHub` | `10.0.401` | Global (`Directory.Build.props`) | Git commit SourceLink embedding |
+| `EricksonLopez.Result` | `4.0.0` | Core, Redis | Railway-oriented error handling |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | `10.0.12` | Core, Redis | DI service registration abstractions |
+| `Microsoft.Extensions.DependencyInjection` | `10.0.12` | Tests, Samples | DI container implementation |
+| `Microsoft.Extensions.Logging.Abstractions` | `10.0.12` | Core, Redis | High-performance logging interfaces |
+| `Microsoft.Extensions.Logging` | `10.0.12` | Samples | Logging implementation |
+| `Microsoft.Extensions.Options` | `10.0.12` | Core, Redis | Strongly typed options pattern |
+| `Microsoft.Extensions.TimeProvider.Testing` | `10.10.0` | Tests | `FakeTimeProvider` testability |
+| `StackExchange.Redis` | `3.3.1` | Redis | Distributed Redis Lua script execution |
+| `System.Threading.RateLimiting` | `10.0.12` | Benchmarks | BCL baseline comparison |
+| `Microsoft.NET.Test.Sdk` | `18.10.1` | Tests | Test runner host |
+| `Testcontainers.Redis` | `4.15.0` | Tests | Live Docker Redis integration tests |
 | `xunit` | `2.9.3` | Tests | Unit & adversarial testing framework |
 | `xunit.runner.visualstudio` | `4.0.0` | Tests | Test runner adapter |
 | `AwesomeAssertions` | `9.6.0` | Tests | Fluent assertions library |
-| `NSubstitute` | `5.3.0` | Tests | Mocking framework |
-| `NetArchTest.Rules` | `1.3.2` | Tests | Architectural fitness function tests |
+| `NSubstitute` | `6.2.0` | Tests | Mocking framework |
 | `coverlet.collector` | `10.0.1` | Tests | Cross-platform code coverage collection |
 | `BenchmarkDotNet` | `0.15.8` | Benchmarks | Memory and latency micro-benchmarking |
 
 ---
 
-## 4. Public API Surface Reference
+## 4. Public API Surface Reference (v2.0.0 — 43 Public Types)
 
-### 4.1. `EricksonLopez.RateLimiting` (Core)
+For complete signatures, 5-column parameter tables, exception contracts, and compilable examples, see [`docs/api-reference.md`](api-reference.md) and [`docs/showcase/api-inventory.md`](showcase/api-inventory.md).
 
-```csharp
-namespace EricksonLopez.RateLimiting
-{
-    // Contracts & Results
-    public interface IRateLimiter
-    {
-        Task<Result<RateLimitLease>> AcquireAsync(string key, int permits = 1, CancellationToken cancellationToken = default);
-    }
+### 4.1. `EricksonLopez.RateLimiting` (Core — 25 Public Types)
 
-    public readonly record struct RateLimitLease(
-        bool IsAcquired,
-        int RemainingPermits,
-        TimeSpan? RetryAfter = null,
-        DateTimeOffset? ResetTime = null,
-        Action? DisposeAction = null,
-        int? Limit = null) : IDisposable
-    {
-        public void Dispose();
-        public void Deconstruct(out bool isAcquired, out int remainingPermits, out TimeSpan? retryAfter, out DateTimeOffset? resetTime);
-        public void Deconstruct(out bool isAcquired, out int remainingPermits, out TimeSpan? retryAfter, out DateTimeOffset? resetTime, out Action? disposeAction);
-        public static RateLimitLease Successful(int remainingPermits, DateTimeOffset? resetTime = null);
-        public static RateLimitLease Successful(int remainingPermits, DateTimeOffset? resetTime, int? limit);
-        public static RateLimitLease Successful(int remainingPermits, DateTimeOffset? resetTime, Action? disposeAction);
-        public static RateLimitLease Successful(int remainingPermits, DateTimeOffset? resetTime, Action? disposeAction, int? limit);
-        public static RateLimitLease Rejected(TimeSpan retryAfter, DateTimeOffset? resetTime = null, int? limit = null);
-    }
+| Type (`EricksonLopez.RateLimiting` / `.Policies`) | Kind | Key Public Contract (v2.0.0) |
+|---|---|---|
+| `IRateLimiter` | Interface | `Task<Result<RateLimitLease>> AcquireAsync(string key, int permits = 1, CancellationToken cancellationToken = default)` |
+| `ISynchronousRateLimiter` | Interface (`: IRateLimiter`) | `bool TryAcquire(string key, int permits, out RateLimitLease lease)` (`0 B` sync fast path) |
+| `IAsyncRollbackableRateLimiter` | Interface (`: IRateLimiter`) | `ValueTask<Result<(RateLimitLease Lease, RateLimitRollbackToken RollbackToken)>> AcquireWithRollbackAsync(...)`; `ValueTask RollbackAsync(RateLimitRollbackToken token, CancellationToken cancellationToken = default)` |
+| `RateLimitLease` | `readonly record struct : IDisposable` | Primary ctor `(bool IsAcquired, int RemainingPermits, TimeSpan? RetryAfter = null, DateTimeOffset? ResetTime = null, Action? DisposeAction = null, int? Limit = null)`, 2 additional ctors, 2 `Deconstruct` overloads, 4 `Successful(...)` overloads, 2 `Rejected(...)` overloads (`3-arg` & `4-arg` with `remainingPermits`), `Dispose()` |
+| `RateLimitRollbackToken` | `readonly record struct` | `(string Key, int Permits, long EpochIndex, string? OperationId = null)` |
+| `RateLimitingErrorCodes` | Static class | `ConnectionFailedCode = "RateLimit.Redis.ConnectionFailed"` |
+| `RateLimiterOptions` | Sealed class | `PermitLimit` (`100`), `Window` (`1m`), `SegmentsPerWindow` (`6`, `1..10_000`), `MaxPartitions` (`10_000`) |
+| `ConcurrencyRateLimiterOptions` | Sealed class | `PermitLimit` (`10`), `MaxPartitions` (`10_000`) |
+| `FixedWindowRateLimiter` | Sealed class | Implements `ISynchronousRateLimiter`, `IAsyncRollbackableRateLimiter`; ctor `(RateLimiterOptions? options = null, TimeProvider? timeProvider = null)` |
+| `SlidingWindowRateLimiter` | Sealed class | Implements `ISynchronousRateLimiter`, `IAsyncRollbackableRateLimiter`; ctor `(RateLimiterOptions? options = null, TimeProvider? timeProvider = null)` |
+| `TokenBucketRateLimiter` | Sealed class | Implements `ISynchronousRateLimiter`, `IAsyncRollbackableRateLimiter`; ctor `(RateLimiterOptions? options = null, TimeProvider? timeProvider = null)` |
+| `ConcurrencyRateLimiter` | Sealed class | Implements `ISynchronousRateLimiter`; ctor `(ConcurrencyRateLimiterOptions? options = null)` |
+| `CompositeRateLimiter` | Sealed class | Implements `IRateLimiter`, `IAsyncRollbackableRateLimiter`; `IReadOnlyList<IRateLimiter> Limiters`; ctors `(IEnumerable<IRateLimiter>)`, `(params IRateLimiter[])` |
+| `ClientIpNormalizer` | Static class | `UnknownAddress = "unknown"`; `Normalize(IPAddress? address, string fallback = UnknownAddress)`; `Normalize(string? endpointOrPeer, string fallback = UnknownAddress)` |
+| `DefensiveLockoutOptions` | Sealed class | `Enabled` (`true`), `MaxFailedAttempts` (`10`), `FailureWindow` (`5m`), `LockoutDuration` (`15m`), `ExcludedPathPrefixes` (`["/health"]`), `FailClosedOnStoreError` (`false`), `MonitoredPathSegments` (`["/auth/"]`), `DeviceTokenHeaderName` (`"Device-Token"`), `MaxDeviceTokenLength` (`256`), `MaxTrackedKeys` (`50_000` per pool) |
+| `LockoutStatus` | `readonly record struct` | `(bool IsLockedOut, TimeSpan RetryAfter, long FailureCount)`; `Allowed(long failureCount = 0)`, `Locked(TimeSpan retryAfter, long failureCount)` |
+| `IDefensiveLockoutStore` | Interface | `CheckLockoutAsync`, `RecordFailureAsync`, `ResetAsync` |
+| `InMemoryDefensiveLockoutStore` | Sealed class | Implements `IDefensiveLockoutStore`; ctor `(DefensiveLockoutOptions? options = null, TimeProvider? timeProvider = null)` |
+| `RateLimitingMetrics` | Static class | `MeterName = "EricksonLopez.RateLimiting"`, `MeterVersion = "2.0.0"`, `RequestsTotal`, `LeaseDuration`, `StartTimestamp()`, `RecordElapsed(...)`, `RecordRequest(...)` |
+| `RateLimitingServiceCollectionExtensions` | Static class | `AddSlidingWindowRateLimiter`, `AddTokenBucketRateLimiter`, `AddFixedWindowRateLimiter`, `AddConcurrencyRateLimiter` (all `Action<...>? configure = null`), `AddCompositeRateLimiter(params IRateLimiter[])`, `AddInMemoryDefensiveLockout(Action<DefensiveLockoutOptions>? configure = null)` |
+| `IRateLimiterPolicy` | Interface | `string Name { get; }`, `IRateLimiter Limiter { get; }` |
+| `RateLimiterPolicy` | Sealed class (`: IRateLimiterPolicy`) | `RateLimiterPolicy(string name, IRateLimiter limiter)` |
+| `IRateLimiterPolicyRegistry` | Interface | `IRateLimiter? DefaultLimiter { get; set; }`, `void Register(string name, IRateLimiter limiter)`, `IRateLimiter? GetPolicy(string name)` |
+| `RateLimiterPolicyRegistry` | Sealed class (`: IRateLimiterPolicyRegistry`) | Case-insensitive `ConcurrentDictionary` registry with `Volatile` `DefaultLimiter` |
+| `RateLimiterPolicyBuilder` | Sealed class | `AddFixedWindow`, `AddSlidingWindow`, `AddTokenBucket`, `AddConcurrency`, `AddComposite`, `AddPolicy`, `SetDefaultPolicy(IRateLimiter)`, `SetDefaultPolicy(string)`, `Build()` |
 
-    public static class RateLimitingErrorCodes
-    {
-        public const string ConnectionFailedCode = "RateLimit.Redis.ConnectionFailed";
-    }
+### 4.2. `EricksonLopez.RateLimiting.AspNetCore` (11 Public Types)
 
-    // Limiters & Options
-    public sealed class RateLimiterOptions
-    {
-        public int PermitLimit { get; set; }        // Default: 100
-        public TimeSpan Window { get; set; }        // Default: 1 minute
-        public int SegmentsPerWindow { get; set; }  // Default: 6
-        public int MaxPartitions { get; set; }      // Default: 10,000 (v1.0.0 DoS defense)
-    }
+| Type (`EricksonLopez.RateLimiting.AspNetCore`) | Kind | Key Public Contract (v2.0.0) |
+|---|---|---|
+| `PartitionKeyCompatibilityMode` | Enum | `V2AuthenticatedClaimsAndNormalizedIp = 0`, `V1LegacyRemoteIpOnly = 1` |
+| `RateLimitingMiddlewareOptions` | Sealed class | `PartitionKeyResolver`, `PolicyPartitionKeyResolvers`, `ScopePartitionKeyToPolicyName`, `KeyCompatibilityMode`, `ExcludedPathPrefixes`, `TenantClaimTypes`, `UserClaimTypes`, `PermitCost`, `FailClosed`, `OnRejected`, `OnInfrastructureFailure`, `OnRedisFailure` (alias), `ResolveDefaultPartitionKey(HttpContext)` |
+| `RateLimitingHeaders` | Static class | `Limit = "X-RateLimit-Limit"`, `Remaining = "X-RateLimit-Remaining"`, `Reset = "X-RateLimit-Reset"`, `RetryAfter = "Retry-After"` |
+| `IEnableRateLimitingMetadata` | Interface | `string PolicyName { get; }` |
+| `IDisableRateLimitingMetadata` | Interface | Marker metadata interface |
+| `EnableRateLimitingAttribute` | Sealed class (`Attribute, IEnableRateLimitingMetadata`) | `EnableRateLimitingAttribute(string policyName)` |
+| `DisableRateLimitingAttribute` | Sealed class (`Attribute, IDisableRateLimitingMetadata`) | Endpoint opt-out attribute |
+| `EndpointRateLimitingExtensions` | Static class | `RequireRateLimiting`, `DisableRateLimiting`, `RequireDistributedRateLimiting`, `DisableDistributedRateLimiting` |
+| `RateLimitingMiddleware` | Sealed class | `InvokeAsync(HttpContext context, IRateLimiter? rateLimiter = null, IRateLimiterPolicyRegistry? policyRegistry = null)` |
+| `DefensiveLockoutMiddleware` | Sealed class | `InvokeAsync(HttpContext context, IDefensiveLockoutStore? lockoutStore = null)` |
+| `RateLimitingAspNetCoreExtensions` | Static class | `AddHttpRateLimiting(configure = null)`, `AddRateLimiting(configure, configureMiddleware = null)`, `UseHttpRateLimiting()`, `AddDefensiveLockout(configure = null)`, `UseDefensiveLockout()` |
 
-    public sealed class ConcurrencyRateLimiterOptions
-    {
-        public int PermitLimit { get; set; }        // Default: 10
-        public int MaxPartitions { get; set; }      // Default: 10,000 (v1.0.0 DoS defense)
-    }
+### 4.3. `EricksonLopez.RateLimiting.Redis` (7 Public Types)
 
-    public sealed class SlidingWindowRateLimiter : IRateLimiter { ... }
-    public sealed class TokenBucketRateLimiter : IRateLimiter { ... }
-    public sealed class FixedWindowRateLimiter : IRateLimiter { ... }
-    public sealed class ConcurrencyRateLimiter : IRateLimiter { ... }
-    public sealed class CompositeRateLimiter : IRateLimiter { ... }
-
-    // OpenTelemetry Metrics
-    public static class RateLimitingMetrics
-    {
-        public const string MeterName = "EricksonLopez.RateLimiting";
-        public const string MeterVersion = "1.0.0";
-        public static readonly Counter<long> RequestsTotal;
-        public static readonly Histogram<double> LeaseDuration;
-        public static void RecordRequest(string limiterType, string status, double durationMs);
-    }
-
-    // DI Extensions
-    public static class RateLimitingServiceCollectionExtensions
-    {
-        public static IServiceCollection AddSlidingWindowRateLimiter(this IServiceCollection services, Action<RateLimiterOptions> configure);
-        public static IServiceCollection AddTokenBucketRateLimiter(this IServiceCollection services, Action<RateLimiterOptions> configure);
-        public static IServiceCollection AddFixedWindowRateLimiter(this IServiceCollection services, Action<RateLimiterOptions> configure);
-        public static IServiceCollection AddConcurrencyRateLimiter(this IServiceCollection services, Action<ConcurrencyRateLimiterOptions> configure);
-        public static IServiceCollection AddCompositeRateLimiter(this IServiceCollection services, params IRateLimiter[] limiters);
-    }
-}
-
-namespace EricksonLopez.RateLimiting.Policies
-{
-    public interface IRateLimiterPolicy
-    {
-        string Name { get; }
-        IRateLimiter Limiter { get; }
-    }
-
-    public interface IRateLimiterPolicyRegistry
-    {
-        IRateLimiter? DefaultLimiter { get; }
-        IRateLimiter? GetPolicy(string name);
-    }
-
-    public sealed class RateLimiterPolicyBuilder
-    {
-        public RateLimiterPolicyBuilder AddFixedWindow(string name, Action<RateLimiterOptions> configure, TimeProvider? timeProvider = null);
-        public RateLimiterPolicyBuilder AddSlidingWindow(string name, Action<RateLimiterOptions> configure, TimeProvider? timeProvider = null);
-        public RateLimiterPolicyBuilder AddTokenBucket(string name, Action<RateLimiterOptions> configure, TimeProvider? timeProvider = null);
-        public RateLimiterPolicyBuilder AddConcurrency(string name, Action<ConcurrencyRateLimiterOptions> configure);
-        public RateLimiterPolicyBuilder AddComposite(string name, params IRateLimiter[] limiters);
-        public RateLimiterPolicyBuilder AddPolicy(string name, IRateLimiter limiter);
-        public RateLimiterPolicyBuilder SetDefaultPolicy(string name);
-        public RateLimiterPolicyBuilder SetDefaultPolicy(IRateLimiter limiter);
-        public IRateLimiterPolicyRegistry Build();
-    }
-}
-```
-
-### 4.2. `EricksonLopez.RateLimiting.AspNetCore`
-
-```csharp
-namespace EricksonLopez.RateLimiting.AspNetCore
-{
-    public sealed class RateLimitingMiddlewareOptions
-    {
-        public Func<HttpContext, string> PartitionKeyResolver { get; set; }
-        public int PermitCost { get; set; }
-        public bool FailClosed { get; set; }
-        public Func<HttpContext, RateLimitLease, CancellationToken, Task>? OnRejected { get; set; }
-        public Func<HttpContext, Error, CancellationToken, Task>? OnRedisFailure { get; set; }
-    }
-
-    public static class RateLimitingHeaders
-    {
-        public const string Limit = "X-RateLimit-Limit";
-        public const string Remaining = "X-RateLimit-Remaining";
-        public const string Reset = "X-RateLimit-Reset";
-        public const string RetryAfter = "Retry-After";
-    }
-
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
-    public sealed class EnableRateLimitingAttribute(string policyName) : Attribute, IEnableRateLimitingMetadata;
-
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
-    public sealed class DisableRateLimitingAttribute : Attribute, IDisableRateLimitingMetadata;
-
-    public static class EndpointRateLimitingExtensions
-    {
-        public static TBuilder RequireDistributedRateLimiting<TBuilder>(this TBuilder builder, string policyName) where TBuilder : IEndpointConventionBuilder;
-        public static TBuilder DisableDistributedRateLimiting<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder;
-    }
-
-    public static class RateLimitingAspNetCoreExtensions
-    {
-        public static IServiceCollection AddHttpRateLimiting(this IServiceCollection services, Action<RateLimitingMiddlewareOptions>? configure = null);
-        public static IServiceCollection AddRateLimiting(this IServiceCollection services, Action<RateLimiterPolicyBuilder> configure, Action<RateLimitingMiddlewareOptions>? configureMiddleware = null);
-        public static IApplicationBuilder UseHttpRateLimiting(this IApplicationBuilder app);
-    }
-}
-```
-
-### 4.3. `EricksonLopez.RateLimiting.Redis`
-
-```csharp
-namespace EricksonLopez.RateLimiting.Redis
-{
-    public sealed class RedisRateLimiterOptions
-    {
-        public string Configuration { get; set; }       // Default: "localhost:6379,abortConnect=false"
-        public string KeyPrefix { get; set; }           // Default: "rl:"
-        public TimeSpan WindowDuration { get; set; }    // Default: 1 minute
-        public int MaxPermits { get; set; }             // Default: 100
-        public int Database { get; set; }               // Default: 0
-    }
-
-    public sealed class RedisTokenBucketRateLimiterOptions
-    {
-        public string Configuration { get; set; }       // Default: "localhost:6379,abortConnect=false"
-        public string KeyPrefix { get; set; }           // Default: "rl:tb:"
-        public int TokenLimit { get; set; }             // Default: 100
-        public int TokensPerPeriod { get; set; }        // Default: 10
-        public TimeSpan ReplenishmentPeriod { get; set; }// Default: 1 second
-        public int Database { get; set; }               // Default: 0
-    }
-
-    public sealed class RedisSlidingWindowRateLimiter : IRateLimiter { ... }
-    public sealed class RedisTokenBucketRateLimiter : IRateLimiter { ... }
-
-    public static class RateLimitingRedisServiceCollectionExtensions
-    {
-        public static IServiceCollection AddRedisRateLimiting(this IServiceCollection services, Action<RedisRateLimiterOptions> configure);
-        public static IServiceCollection AddRedisRateLimiting(this IServiceCollection services, IConnectionMultiplexer connectionMultiplexer, Action<RedisRateLimiterOptions>? configure = null);
-        public static IServiceCollection AddRedisTokenBucketRateLimiting(this IServiceCollection services, Action<RedisTokenBucketRateLimiterOptions> configure);
-        public static IServiceCollection AddRedisTokenBucketRateLimiting(this IServiceCollection services, IConnectionMultiplexer connectionMultiplexer, Action<RedisTokenBucketRateLimiterOptions>? configure = null);
-    }
-}
-```
+| Type (`EricksonLopez.RateLimiting.Redis`) | Kind | Key Public Contract (v2.0.0) |
+|---|---|---|
+| `RedisRateLimiterOptions` | Sealed class | `MaxSupportedPermits = 100_000`, `Configuration`, `KeyPrefix` (`"rl:"`), `WindowDuration` (`1m`), `MaxPermits` (`100`), `Database` (`0..15`) |
+| `RedisTokenBucketRateLimiterOptions` | Sealed class | `Configuration`, `KeyPrefix` (`"rl:tb:"`), `TokenLimit` (`100`), `TokensPerPeriod` (`10`), `ReplenishmentPeriod` (`1s`), `Database` (`0..15`) |
+| `RedisDefensiveLockoutOptions` | Sealed class | `Configuration`, `KeyPrefix` (`"rl:lockout:"`, rejects `{`/`}`), `Database` (`0..15`) |
+| `RedisSlidingWindowRateLimiter` | Sealed class | Implements `IAsyncRollbackableRateLimiter`, `IAsyncDisposable`; ctors `(IConnectionMultiplexer, IOptions<RedisRateLimiterOptions>, ILogger<...>)` and `(..., TimeProvider?)` |
+| `RedisTokenBucketRateLimiter` | Sealed class | Implements `IAsyncRollbackableRateLimiter`, `IAsyncDisposable`; ctors `(IConnectionMultiplexer, IOptions<RedisTokenBucketRateLimiterOptions>, ILogger<...>)` and `(..., TimeProvider?)` |
+| `RedisDefensiveLockoutStore` | Sealed class | Implements `IDefensiveLockoutStore`, `IAsyncDisposable`; ctor `(IConnectionMultiplexer, IOptions<DefensiveLockoutOptions>, IOptions<RedisDefensiveLockoutOptions>, ILogger<...>, TimeProvider? = null)` |
+| `RateLimitingRedisServiceCollectionExtensions` | Static class | `AddRedisRateLimiting` (2 overloads), `AddRedisTokenBucketRateLimiting` (2 overloads), `AddRedisDefensiveLockout` (2 overloads) |
 
 ---
 
@@ -258,8 +130,6 @@ namespace EricksonLopez.RateLimiting.Redis
 | Runtime / Platform | `EricksonLopez.RateLimiting` | `EricksonLopez.RateLimiting.AspNetCore` | `EricksonLopez.RateLimiting.Redis` |
 |---|:---:|:---:|:---:|
 | **.NET 10 (LTS)** | ✅ Fully Supported | ✅ Fully Supported | ✅ Fully Supported |
-| **.NET 9 (STS)** | ✅ Fully Supported | ✅ Fully Supported | ✅ Fully Supported |
-| **.NET 8 (LTS)** | ✅ Fully Supported | ✅ Fully Supported | ✅ Fully Supported |
 | **Native AOT** | ✅ 100% Certified | ✅ 100% Certified | ✅ 100% Certified |
 | **Assembly Trimming** | ✅ Trim-Safe | ✅ Trim-Safe | ✅ Trim-Safe |
 | **Linux (x64, arm64)** | ✅ Supported | ✅ Supported | ✅ Supported |
@@ -273,10 +143,6 @@ namespace EricksonLopez.RateLimiting.Redis
 
 ## 6. Runnable Samples Catalog
 
-The repository provides five standalone, runnable sample projects demonstrating real-world integration patterns:
+The repository provides the comprehensive 12-level progressive showcase application:
 
-1. **[`SlidingWindow.Sample`](../samples/SlidingWindow.Sample)**: Demonstrates in-memory sliding window rate limiting in an ASP.NET Core API with route-level exemption.
-2. **[`Redis.MultiTenant.Sample`](../samples/Redis.MultiTenant.Sample)**: Demonstrates distributed Redis rate limiting partitioned dynamically across Tenant ID (`X-Tenant-Id`), JWT Subject ID, and client IP address.
-3. **[`FailOpen.Sample`](../samples/FailOpen.Sample)**: Demonstrates high-availability degradation with simulated Redis network outages, `OnRedisFailure` callbacks, diagnostic headers, and RFC 7807 ProblemDetails.
-4. **[`NamedPolicies.Sample`](../samples/NamedPolicies.Sample)**: Demonstrates named policies orchestrated via `RateLimiterPolicyBuilder`, endpoint routing conventions, and default fallback policies.
-5. **[`Showcase`](../samples/Showcase)**: Comprehensive showcase application demonstrating all limiters, custom limiter implementations (`ShowcaseCustomLimiter`), and live traffic simulations.
+1. **[`EricksonLopez.RateLimiting.Showcase`](../samples/EricksonLopez.RateLimiting.Showcase)**: Full 12-level executable reference (`Level00_Conceptual` through `Level11_ComprehensiveApiCoverage`) demonstrating all in-memory algorithms, `ISynchronousRateLimiter`, `CompositeRateLimiter` rollback, named policies, `ClientIpNormalizer`, `DefensiveLockoutMiddleware`, Fail-Open degradation, Redis Lua coordination, and OpenTelemetry metrics.

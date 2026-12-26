@@ -13,9 +13,6 @@ using Xunit;
 
 namespace EricksonLopez.RateLimiting.Redis.Tests;
 
-/// <summary>
-/// Unit tests for <see cref="RedisTokenBucketRateLimiter"/> using a mocked <see cref="IConnectionMultiplexer"/>.
-/// </summary>
 public sealed class RedisTokenBucketRateLimiterTests
 {
     private readonly IConnectionMultiplexer _multiplexer = Substitute.For<IConnectionMultiplexer>();

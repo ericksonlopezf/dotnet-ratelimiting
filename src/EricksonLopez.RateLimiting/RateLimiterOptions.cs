@@ -16,7 +16,8 @@ public sealed class RateLimiterOptions
     /// <summary>
     /// Gets or sets the maximum number of permitted requests allowed within each time window.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1</exception>
+    /// <value>A positive integer limit in permits. The default value is <c>100</c>.</value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1.</exception>
     public int PermitLimit
     {
         get => _permitLimit;
@@ -30,7 +31,8 @@ public sealed class RateLimiterOptions
     /// <summary>
     /// Gets or sets the duration of the rate limiting time window.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than or equal to <see cref="TimeSpan.Zero"/></exception>
+    /// <value>A positive <see cref="TimeSpan"/> specifying the window duration. The default value is <c>TimeSpan.FromMinutes(1)</c>.</value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than or equal to <see cref="TimeSpan.Zero"/>.</exception>
     public TimeSpan Window
     {
         get => _window;
@@ -47,18 +49,20 @@ public sealed class RateLimiterOptions
     /// <summary>
     /// Gets or sets the number of discrete segments into which each sliding window is divided.
     /// </summary>
+    /// <value>An integer between <c>1</c> and <c>10,000</c> segments per window. The default value is <c>6</c>.</value>
     /// <remarks>
     /// This property is used exclusively by <see cref="SlidingWindowRateLimiter"/> to smooth burst
     /// traffic across segment boundaries. It is ignored by <see cref="FixedWindowRateLimiter"/>
     /// and <see cref="TokenBucketRateLimiter"/>.
     /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1 or greater than 10,000.</exception>
     public int SegmentsPerWindow
     {
         get => _segmentsPerWindow;
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 10_000);
             _segmentsPerWindow = value;
         }
     }
@@ -66,7 +70,8 @@ public sealed class RateLimiterOptions
     /// <summary>
     /// Gets or sets the maximum number of partition keys retained concurrently before eviction of idle partitions.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1</exception>
+    /// <value>A positive integer partition capacity. The default value is <c>10,000</c>.</value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1.</exception>
     public int MaxPartitions
     {
         get => _maxPartitions;

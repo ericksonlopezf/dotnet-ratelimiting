@@ -1,4 +1,3 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # Support Guidelines
 
 Thank you for using `EricksonLopez.RateLimiting`! We provide multiple channels for technical assistance, bug reporting, and architectural guidance.
@@ -9,6 +8,7 @@ Thank you for using `EricksonLopez.RateLimiting`! We provide multiple channels f
 
 ### 1. Documentation & Architecture Reference
 Before opening an issue, check the official documentation hub and architectural guides:
+- [Official Library Portal](https://ericksonlopez.dev/libraries/ratelimiting/) — Landing page, conceptual guides, and API reference on `ericksonlopez.dev`
 - [Repository README](./README.md) — Public API Reference, Quick Start, and Feature Overview
 - [Architecture Justification](./docs/architectural-justification.md) — System Invariants and Boundary Ownership
 - [Architectural Decision Records (ADRs)](./docs/adr/) — ADR-001 through ADR-009
@@ -19,7 +19,7 @@ Before opening an issue, check the official documentation hub and architectural 
 If you encounter a bug or unexpected behavior:
 1. Search existing [GitHub Issues](https://github.com/ericksonlopezf/dotnet-ratelimiting/issues) to check if the issue has already been reported.
 2. If not, open a new issue using our structured [Bug Report Template](https://github.com/ericksonlopezf/dotnet-ratelimiting/issues/new?template=bug-report.md).
-3. Include the .NET runtime version (`net8.0`, `net9.0`, `net10.0`), package version (`1.0.0`), and a minimal reproducible example.
+3. Include the .NET runtime version (`net10.0`), package version (`2.0.0`), and a minimal reproducible example.
 
 ### 3. General Questions & Feature Proposals
 For architectural design questions, configuration assistance, or feature proposals:

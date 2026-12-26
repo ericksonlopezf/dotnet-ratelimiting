@@ -205,5 +205,12 @@ public sealed class ConcurrencyRateLimiterTests
         success.Should().BeTrue();
         remaining.Should().Be(0);
     }
+
+    [Fact]
+    public void ConcurrencyPartition_Limit_ReturnsConfiguredLimit()
+    {
+        var partition = new ConcurrencyPartition(limit: 42);
+        partition.Limit.Should().Be(42);
+    }
 }
 

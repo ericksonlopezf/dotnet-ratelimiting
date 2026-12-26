@@ -249,12 +249,12 @@ public sealed class MutationKillAdversarialTests
         leaseOversized.IsAcquired.Should().BeFalse();
         leaseOversized.RetryAfter!.Value.TotalSeconds.Should().BeApproximately(10.0, 0.01);
 
-        // Partition with very slow refill (1 token per 200,000s) to trigger 86400s clamp
+        // Partition with very slow refill (1 token per 200,000s) returns exact mathematical 200,000s RetryAfter
         var slowPartition = new TokenBucketPartition(1, TimeSpan.FromSeconds(200_000), start);
         slowPartition.TryAcquire(1, start); // consume token
         var clampedLease = slowPartition.TryAcquire(1, start);
         clampedLease.IsAcquired.Should().BeFalse();
-        clampedLease.RetryAfter!.Value.TotalSeconds.Should().Be(86400.0);
+        clampedLease.RetryAfter!.Value.TotalSeconds.Should().Be(200_000.0);
 
         // IsIdle checks
         var pIdle = new TokenBucketPartition(5, TimeSpan.FromSeconds(5), start);
@@ -727,6 +727,64 @@ public sealed class MutationKillAdversarialTests
         disposeCalls.Should().Be(1);
     }
 
+    [Fact]
+    public async Task TryGetOrCreatePartition_And_RollbackPermits_ConcurrentRace_CoversAllBranches()
+    {
+        var opts = new RateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromSeconds(10), MaxPartitions = 500 };
+        var fw = new FixedWindowRateLimiter(opts, _timeProvider);
+        var sw = new SlidingWindowRateLimiter(opts, _timeProvider);
+        var tb = new TokenBucketRateLimiter(opts, _timeProvider);
+        var conc = new ConcurrencyRateLimiter(new ConcurrencyRateLimiterOptions { PermitLimit = 10, MaxPartitions = 500 });
+        var comp = new CompositeRateLimiter(fw, conc);
+
+        ((IRollbackableRateLimiter)fw).RollbackPermits("nonexistent-key", 1);
+        ((IRollbackableRateLimiter)sw).RollbackPermits("nonexistent-key", 1);
+        ((IRollbackableRateLimiter)tb).RollbackPermits("nonexistent-key", 1);
+        ((IRollbackableRateLimiter)comp).RollbackPermits("nonexistent-key", 1);
+
+        var t0 = _timeProvider.GetUtcNow();
+        var idleTime = t0.AddMinutes(10);
+
+        // Deterministically test retired partition replacement in FixedWindow, SlidingWindow, and TokenBucket
+        var fwField = typeof(FixedWindowRateLimiter).GetField("_partitions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var fwPartitions = (System.Collections.Concurrent.ConcurrentDictionary<string, FixedWindowPartition>)fwField.GetValue(fw)!;
+        var retiredFw = new FixedWindowPartition(10, TimeSpan.FromSeconds(10), t0);
+        retiredFw.TryRetireIfIdle(t0).Should().BeFalse();
+        retiredFw.TryRetireIfIdle(idleTime).Should().BeTrue();
+        retiredFw.TryAcquire(1, t0).Limit.Should().BeNull();
+        fwPartitions["stale-fw"] = retiredFw;
+        (await fw.AcquireAsync("stale-fw", 1)).Value.IsAcquired.Should().BeTrue();
+        fwPartitions["stale-fw"].Should().NotBeSameAs(retiredFw);
+
+        var swField = typeof(SlidingWindowRateLimiter).GetField("_partitions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var swPartitions = (System.Collections.Concurrent.ConcurrentDictionary<string, SlidingWindowPartition>)swField.GetValue(sw)!;
+        var retiredSw = new SlidingWindowPartition(10, TimeSpan.FromSeconds(10), 5, t0);
+        retiredSw.TryRetireIfIdle(t0).Should().BeFalse();
+        retiredSw.TryRetireIfIdle(idleTime).Should().BeTrue();
+        retiredSw.TryAcquire(1, t0).Limit.Should().BeNull();
+        swPartitions["stale-sw"] = retiredSw;
+        (await sw.AcquireAsync("stale-sw", 1)).Value.IsAcquired.Should().BeTrue();
+        swPartitions["stale-sw"].Should().NotBeSameAs(retiredSw);
+
+        var tbField = typeof(TokenBucketRateLimiter).GetField("_partitions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var tbPartitions = (System.Collections.Concurrent.ConcurrentDictionary<string, TokenBucketPartition>)tbField.GetValue(tb)!;
+        var retiredTb = new TokenBucketPartition(10, TimeSpan.FromSeconds(10), t0);
+        retiredTb.TryAcquire(10, t0);
+        retiredTb.TryRetireIfIdle(t0).Should().BeFalse();
+        retiredTb.TryRetireIfIdle(idleTime).Should().BeTrue();
+        retiredTb.TryAcquire(1, t0).Limit.Should().BeNull();
+        tbPartitions["stale-tb"] = retiredTb;
+        (await tb.AcquireAsync("stale-tb", 1)).Value.IsAcquired.Should().BeTrue();
+        tbPartitions["stale-tb"].Should().NotBeSameAs(retiredTb);
+
+        // DateTimeMath boundary coverage
+        DateTimeMath.MultiplyTicksSaturating(0, 100).Should().Be(0);
+        DateTimeMath.MultiplyTicksSaturating(long.MaxValue, long.MaxValue).Should().Be(DateTimeOffset.MaxValue.UtcTicks);
+        DateTimeMath.AddTicksSaturating(DateTimeOffset.MinValue, -100).Should().Be(DateTimeOffset.MinValue);
+        DateTimeMath.AddSecondsSaturating(t0, -5.0).Should().Be(t0);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "RESULT001:Result<T> envelope exceeds 32-byte value-copy budget", Justification = "Test stub for RateLimitLease.")]
     private sealed class FakeRateLimiter : IRateLimiter
     {
         private readonly RateLimitLease _lease;

@@ -27,6 +27,7 @@
     ".": {
       "release-type": "simple",
       "package-name": "EricksonLopez.RateLimiting",
+      "release-as": "2.0.0",
       "skip-changelog": true,
       "component": "core",
       "extra-files": [

@@ -1,13 +1,15 @@
 # Copyright © Erickson Lopez. MIT License.
 name: Benchmark Regression Gate
 
-# â”€â”€â”€ Purpose â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ─── Purpose ─────────────────────────────────────────────────────────────────
 # Runs BenchmarkDotNet against the PR branch and validates against strict gates:
 #   1. Heap Invariant: Zero-allocation on hot path combinators (0 B allocated).
 #   2. Latency Threshold: Mean latency regression must not exceed 5% vs baseline.
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ─────────────────────────────────────────────────────────────────────────────
 
 on:
+  push:
+    branches: [ main ]
   pull_request:
     branches: [ main, develop ]
     paths:
@@ -26,6 +28,13 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   REGRESSION_THRESHOLD: ${{ inputs.threshold || '5' }}
 
+concurrency:
+  group: benchmark-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   benchmark-gate:
     name: Benchmark Regression Check
@@ -33,25 +42,15 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
-
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
-          fi
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.RateLimiting.slnx
@@ -82,7 +81,7 @@ jobs:
 
       - name: Upload PR benchmark results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-benchmark-results-${{ github.run_id }}
           path: benchmarks/pr-results/

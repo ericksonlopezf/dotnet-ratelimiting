@@ -1,28 +1,43 @@
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
-  "SchemaVersion": "1.0",
-  "GeneratedAt": "2026-09-08T00:00:00Z",
-  "Description": "Canonical zero-allocation and latency performance baseline for dotnet-ratelimiting",
-  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
+  "SchemaVersion": "2.0",
+  "GeneratedAt": "2026-12-10T00:00:00Z",
+  "Description": "Canonical zero-allocation and latency performance baseline for dotnet-ratelimiting v2.0.0",
+  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*|.*_TryAcquire$|.*_ZeroAllocation$)",
   "Benchmarks": {
     "BCL_TokenBucket_AttemptAcquire": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 40,
       "ZeroAlloc": false
+    },
+    "EricksonLopez_TokenBucket_TryAcquire": {
+      "MeanNs": 115.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
+    },
+    "EricksonLopez_SlidingWindow_TryAcquire": {
+      "MeanNs": 125.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
+    },
+    "EricksonLopez_FixedWindow_TryAcquire": {
+      "MeanNs": 115.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "EricksonLopez_TokenBucket_AcquireAsync": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 144,
       "ZeroAlloc": false
     },
     "EricksonLopez_SlidingWindow_AcquireAsync": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 155.0,
+      "AllocatedBytes": 144,
       "ZeroAlloc": false
     },
     "EricksonLopez_FixedWindow_AcquireAsync": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 144,
       "ZeroAlloc": false
     },
     "EricksonLopez_RateLimitLease_Struct_ZeroAllocation": {

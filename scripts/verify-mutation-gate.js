@@ -11,18 +11,21 @@ const MAX_REPORT_AGE_DAYS = 7;
  */
 function loadThresholds(rootDir = process.cwd()) {
   try {
-    const configPath = path.join(rootDir, 'stryker-config.json');
-    if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      const thresholds = config['stryker-config']?.thresholds || config.thresholds || {};
-      return {
-        high: thresholds.high ?? 100,
-        low: thresholds.low ?? 98,
-        break: thresholds.break ?? 95,
-      };
+    const candidates = ['stryker-core-config.json', 'stryker-config.json'];
+    for (const fileName of candidates) {
+      const configPath = path.join(rootDir, fileName);
+      if (fs.existsSync(configPath)) {
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        const thresholds = config['stryker-config']?.thresholds || config.thresholds || {};
+        return {
+          high: thresholds.high ?? 100,
+          low: thresholds.low ?? 98,
+          break: thresholds.break ?? 95,
+        };
+      }
     }
   } catch (err) {
-    console.warn(`[WARN] Could not load stryker-config.json, using defaults (100/98/95): ${err.message}`);
+    console.warn(`[WARN] Could not load Stryker config, using defaults (100/98/95): ${err.message}`);
   }
   return { high: 100, low: 98, break: 95 };
 }
@@ -170,11 +173,8 @@ async function verifyMutationGate({ github, context, core }) {
         runUrl = selectedRun.html_url;
         evaluationSource = `workflow_run (${selectedRun.id} on main)`;
 
-        if (selectedRun.conclusion === 'success') {
-          mutationScore = 100.0;
-        } else {
-          mutationScore = 0.0;
-        }
+        // Never fabricate 100.0% from workflow conclusion alone without a verified numeric score status
+        mutationScore = null;
       }
     } catch (err) {
       console.log(`[INFO] Could not fetch workflow runs on main: ${err.message}`);
@@ -240,13 +240,16 @@ async function verifyMutationGate({ github, context, core }) {
     }
   }
 
-  // Condition 4: Previous run had failed threshold or non-success state
+  // Condition 4: Previous run had failed threshold, missing numeric score (e.g. skipped), or non-success state
   if (!needsStryker) {
-    const scoreValue = mutationScore !== null ? mutationScore : (statusState === 'success' ? 100.0 : 0.0);
+    const hasNumericScore = mutationScore !== null && !Number.isNaN(mutationScore);
+    const scoreValue = hasNumericScore ? mutationScore : 0.0;
     const evaluation = evaluateScore(scoreValue, thresholds);
-    if (!evaluation.passedBreak || statusState !== 'success') {
+    if (!hasNumericScore || !evaluation.passedBreak || statusState !== 'success') {
       needsStryker = true;
-      triggerReason = `Condition 4 (Gate Failure): Previous Stryker report on 'main' achieved ${scoreValue}% (< break threshold ${thresholds.break}%) or state was '${statusState}'`;
+      triggerReason = !hasNumericScore
+        ? `Condition 4 (Unverified/Skipped Run): Commit status '${statusDescription || 'N/A'}' contains no numeric mutation percentage`
+        : `Condition 4 (Gate Failure): Previous Stryker report on 'main' achieved ${scoreValue}% (< break threshold ${thresholds.break}%) or state was '${statusState}'`;
       console.log(`[INFO] 🔄 ${triggerReason}. Re-running Stryker mutation testing.`);
     }
   }

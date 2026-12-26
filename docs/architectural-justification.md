@@ -97,9 +97,9 @@ The contract returns `Task<Result<RateLimitLease>>`. When an infrastructure faul
 ### Invariant 4: Hierarchical Multi-Tenant Partitioning
 > *Rate limiting partition keys MUST resolve according to a deterministic multi-tenant identity hierarchy.*
 
-The partition resolver strictly evaluates identity in order:
-$$\text{SubjectId (Authenticated User)} \longrightarrow \text{TenantId / CompanyId (Tenant Organization)} \longrightarrow \text{IPAddress (Anonymous Endpoints)}$$
-This guarantees that noisy tenants in multi-tenant shared databases (such as OpusHydra) exhaust only their allotted bandwidth without causing starvation for other tenants.
+The default partition resolver (`RateLimitingMiddlewareOptions.ResolveDefaultPartitionKey`, under `V2AuthenticatedClaimsAndNormalizedIp`) strictly evaluates identity in order:
+$$\text{Tenant + User (\`tenant:...:user:...\`) } \longrightarrow \text{Tenant (\`tenant:...\`) } \longrightarrow \text{User (\`user:...\`) } \longrightarrow \text{ClientIpNormalizer.Normalize(...)}$$
+This guarantees that noisy tenants in multi-tenant shared databases (such as an enterprise multi-tenant ERP platform) exhaust only their allotted bandwidth without causing starvation for other tenants.
 
 ### Invariant 5: 100% Native AOT & Trim-Safe Compliance
 > *No dynamic reflection, code emitting, or unconstrained JSON serialization may be utilized in the rate limiter hot path.*

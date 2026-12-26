@@ -7,7 +7,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <PublishAot>true</PublishAot>
     <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <Description>Native AOT smoke test executable validating ahead-of-time compilation and zero-reflection execution for EricksonLopez.RateLimiting.</Description>
   </PropertyGroup>

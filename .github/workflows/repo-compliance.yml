@@ -1,0 +1,57 @@
+# Copyright © Erickson Lopez. MIT License.
+name: Repository Compliance & Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: repo-compliance-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  compliance-audit:
+    name: Compliance & Architecture Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Run Architecture & Rules Compliance Script
+        shell: pwsh
+        run: ./scripts/verify-compliance.ps1
+
+      - name: Restore dependencies
+        run: dotnet restore EricksonLopez.RateLimiting.slnx
+
+      - name: Build with Strict Diagnostics (TreatWarningsAsErrors)
+        run: dotnet build EricksonLopez.RateLimiting.slnx --no-restore --configuration Release
+
+      - name: Verify Code Style & Formatting
+        run: dotnet format EricksonLopez.RateLimiting.slnx --verify-no-changes --no-restore
+
+      - name: Run Unit Tests
+        run: dotnet test EricksonLopez.RateLimiting.slnx --no-build --configuration Release --verbosity normal
+
+      - name: Validate NuGet Packages Packaging
+        run: dotnet pack EricksonLopez.RateLimiting.slnx --no-build --configuration Release -o artifacts/

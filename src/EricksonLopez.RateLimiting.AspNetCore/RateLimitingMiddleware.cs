@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Globalization;
+using System.Text.Json;
 using System.Threading.Tasks;
 using EricksonLopez.RateLimiting.Policies;
 using Microsoft.AspNetCore.Http;
@@ -20,9 +21,9 @@ public sealed class RateLimitingMiddleware
     /// <summary>
     /// Initializes a new instance of the <see cref="RateLimitingMiddleware"/> class.
     /// </summary>
-    /// <param name="next">The next request processing delegate in the HTTP pipeline</param>
-    /// <param name="options">The configuration options accessor for rate limiting behavior</param>
-    /// <exception cref="ArgumentNullException"><paramref name="next"/> or <paramref name="options"/> is <see langword="null"/></exception>
+    /// <param name="next">The next request processing delegate in the HTTP pipeline.</param>
+    /// <param name="options">The configuration options accessor for rate limiting behavior.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="next"/> or <paramref name="options"/> is <see langword="null"/>, or <paramref name="options"/>.<see cref="IOptions{TOptions}.Value"/> is <see langword="null"/>.</exception>
     public RateLimitingMiddleware(
         RequestDelegate next,
         IOptions<RateLimitingMiddlewareOptions> options)
@@ -34,12 +35,12 @@ public sealed class RateLimitingMiddleware
     /// <summary>
     /// Processes an incoming HTTP request, enforcing rate limits and attaching response headers.
     /// </summary>
-    /// <param name="context">The HTTP context for the current request</param>
-    /// <param name="rateLimiter">The optional rate limiter instance resolved from dependency injection</param>
-    /// <param name="policyRegistry">The optional rate limiter policy registry resolved from dependency injection</param>
-    /// <returns>A task representing the asynchronous middleware execution.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/></exception>
-    /// <exception cref="InvalidOperationException">The specified endpoint rate limiting policy is not registered</exception>
+    /// <param name="context">The HTTP context for the current request.</param>
+    /// <param name="rateLimiter">The optional rate limiter instance resolved from dependency injection.</param>
+    /// <param name="policyRegistry">The optional rate limiter policy registry resolved from dependency injection.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous middleware execution.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The endpoint requires a named rate limiting policy that is not registered in the active <see cref="IRateLimiterPolicyRegistry"/>.</exception>
     public async Task InvokeAsync(
         HttpContext context,
         IRateLimiter? rateLimiter = null,
@@ -47,8 +48,16 @@ public sealed class RateLimitingMiddleware
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        var effectivePath = context.Request.PathBase.Add(context.Request.Path);
+        if (PathPrefixMatcher.IsExcluded(effectivePath, _options.ExcludedPathPrefixes))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
         policyRegistry ??= context.RequestServices?.GetService<IRateLimiterPolicyRegistry>();
 
+        string? activePolicyName = null;
         var endpoint = context.GetEndpoint();
         if (endpoint != null)
         {
@@ -61,11 +70,11 @@ public sealed class RateLimitingMiddleware
             var enableMeta = endpoint.Metadata.GetMetadata<IEnableRateLimitingMetadata>();
             if (enableMeta != null)
             {
-                var policyName = enableMeta.PolicyName;
-                var policyLimiter = policyRegistry?.GetPolicy(policyName);
+                activePolicyName = enableMeta.PolicyName;
+                var policyLimiter = policyRegistry?.GetPolicy(activePolicyName);
                 if (policyLimiter == null)
                 {
-                    throw new InvalidOperationException($"Rate limiting policy '{policyName}' is not registered.");
+                    throw new InvalidOperationException($"Rate limiting policy '{activePolicyName}' is not registered.");
                 }
 
                 rateLimiter = policyLimiter;
@@ -79,36 +88,80 @@ public sealed class RateLimitingMiddleware
             return;
         }
 
-        var key = _options.PartitionKeyResolver(context);
+        string key;
+        if (activePolicyName is not null &&
+            _options.PolicyPartitionKeyResolvers.TryGetValue(activePolicyName, out var policyResolver) &&
+            policyResolver is not null)
+        {
+            key = policyResolver(context);
+        }
+        else
+        {
+            key = _options.PartitionKeyResolver(context);
+        }
+
         if (string.IsNullOrEmpty(key))
         {
             key = "anonymous";
         }
 
-        var leaseResult = await rateLimiter.AcquireAsync(key, _options.PermitCost, context.RequestAborted).ConfigureAwait(false);
-
-        if (leaseResult.IsFailure)
+        if (activePolicyName is not null && _options.ScopePartitionKeyToPolicyName)
         {
-            if (_options.OnRedisFailure != null)
-            {
-                await _options.OnRedisFailure(context, leaseResult.Error, context.RequestAborted).ConfigureAwait(false);
-                return;
-            }
-
-            if (_options.FailClosed)
-            {
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                context.Response.ContentType = "application/json";
-                var failureJson = $"{{\"code\":\"{leaseResult.Error.Code}\",\"error\":\"{leaseResult.Error.Description}\"}}";
-                await context.Response.WriteAsync(failureJson, context.RequestAborted).ConfigureAwait(false);
-                return;
-            }
-
-            await _next(context).ConfigureAwait(false);
-            return;
+            key = $"policy:{RateLimitingMiddlewareOptions.EscapePartitionComponent(activePolicyName)}:{key}";
         }
 
-        using var lease = leaseResult.Value;
+        RateLimitLease evaluatedLease;
+        if (rateLimiter is ISynchronousRateLimiter syncLimiter)
+        {
+            context.RequestAborted.ThrowIfCancellationRequested();
+            _ = syncLimiter.TryAcquire(key, _options.PermitCost, out evaluatedLease);
+        }
+        else
+        {
+            var leaseResult = await rateLimiter.AcquireAsync(key, _options.PermitCost, context.RequestAborted).ConfigureAwait(false);
+
+            if (leaseResult.IsFailure)
+            {
+                var failureCallback = _options.OnInfrastructureFailure ?? _options.OnRedisFailure;
+                if (failureCallback != null)
+                {
+                    var statusBefore = context.Response.StatusCode;
+                    var canSeek = context.Response.Body.CanSeek;
+                    var lengthBefore = canSeek ? context.Response.Body.Length : 0L;
+                    await failureCallback(context, leaseResult.Error, context.RequestAborted).ConfigureAwait(false);
+                    var bodyWritten = canSeek && context.Response.Body.Length > lengthBefore;
+
+                    if (context.Response.HasStarted ||
+                        bodyWritten ||
+                        context.Response.StatusCode != statusBefore ||
+                        context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+                    {
+                        return;
+                    }
+                }
+
+                if (_options.FailClosed)
+                {
+                    if (!context.Response.HasStarted)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                        context.Response.ContentType = "application/json";
+                        var encodedCode = JsonEncodedText.Encode(leaseResult.Error.Code);
+                        var failureJson = $"{{\"code\":\"{encodedCode}\",\"error\":\"Service temporarily unavailable.\"}}";
+                        await context.Response.WriteAsync(failureJson, context.RequestAborted).ConfigureAwait(false);
+                    }
+
+                    return;
+                }
+
+                await _next(context).ConfigureAwait(false);
+                return;
+            }
+
+            evaluatedLease = leaseResult.Value;
+        }
+
+        using var lease = evaluatedLease;
         var response = context.Response;
 
         if (!response.HasStarted)
@@ -125,9 +178,7 @@ public sealed class RateLimitingMiddleware
 
         if (!lease.IsAcquired)
         {
-            var retryAfterSeconds = lease.RetryAfter.HasValue
-                ? (int)Math.Ceiling(lease.RetryAfter.Value.TotalSeconds)
-                : 1;
+            var retryAfterSeconds = ComputeRetryAfterSeconds(lease.RetryAfter);
 
             if (!response.HasStarted)
             {
@@ -140,14 +191,28 @@ public sealed class RateLimitingMiddleware
                 return;
             }
 
-            response.StatusCode = StatusCodes.Status429TooManyRequests;
-            response.ContentType = "application/json";
+            if (!response.HasStarted)
+            {
+                response.StatusCode = StatusCodes.Status429TooManyRequests;
+                response.ContentType = "application/json";
 
-            var json = $"{{\"code\":\"RateLimitExceeded\",\"error\":\"Rate limit exceeded. Please retry after {retryAfterSeconds} seconds.\"}}";
-            await response.WriteAsync(json, context.RequestAborted).ConfigureAwait(false);
+                var json = $"{{\"code\":\"RateLimitExceeded\",\"error\":\"Rate limit exceeded. Please retry after {retryAfterSeconds} seconds.\"}}";
+                await response.WriteAsync(json, context.RequestAborted).ConfigureAwait(false);
+            }
+
             return;
         }
 
         await _next(context).ConfigureAwait(false);
+    }
+
+    private static int ComputeRetryAfterSeconds(TimeSpan? retryAfter)
+    {
+        if (!retryAfter.HasValue)
+        {
+            return 1;
+        }
+
+        return (int)Math.Clamp(Math.Ceiling(retryAfter.Value.TotalSeconds), 1.0, int.MaxValue);
     }
 }

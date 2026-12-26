@@ -80,7 +80,7 @@ jobs:
       matrix: ${{ steps.detect.outputs.matrix }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -113,20 +113,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
-
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
-          fi
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.RateLimiting.slnx
@@ -135,17 +127,21 @@ jobs:
         run: dotnet build EricksonLopez.RateLimiting.slnx --no-restore --configuration Release
 
       - name: Install Stryker
-        run: dotnet tool install --global dotnet-stryker
+        run: dotnet tool restore
 
       - name: Run Stryker (${{ matrix.name }})
         id: stryker
+        env:
+          STRYKER_MUTATION_RUN: "true"
         run: |
           set +e
-          dotnet stryker \
-            --config-file ${{ matrix.config }} \
-            --mutation-level ${{ inputs.mutation-level || 'Standard' }} \
-            --output ${{ matrix.output-dir }}
+          pushd "${{ matrix.test-dir }}" > /dev/null
+          dotnet tool run dotnet-stryker \
+            --config-file "$GITHUB_WORKSPACE/${{ matrix.config }}" \
+            --mutation-level "${{ inputs.mutation-level || 'Standard' }}" \
+            --output "$GITHUB_WORKSPACE/${{ matrix.output-dir }}"
           STRYKER_EXIT_CODE=$?
+          popd > /dev/null
           echo "exit_code=$STRYKER_EXIT_CODE" >> $GITHUB_OUTPUT
           echo "Stryker finished with exit code: $STRYKER_EXIT_CODE"
           if [ $STRYKER_EXIT_CODE -ne 0 ] && [ $STRYKER_EXIT_CODE -ne 2 ]; then
@@ -156,7 +152,7 @@ jobs:
 
       - name: Upload Stryker report (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact-name }}-${{ github.run_id }}
           path: ${{ matrix.output-dir }}/
@@ -170,7 +166,7 @@ jobs:
 
       - name: Upload summary JSON (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-summary-${{ matrix.name }}
           path: StrykerOutput/summary-${{ matrix.name }}.json
@@ -183,20 +179,20 @@ jobs:
     needs: [detect-changes, mutation-test]
     if: always()
     permissions:
-      contents: write
+      contents: read
       statuses: write
       actions: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download all summary artifacts
         if: needs.detect-changes.outputs.has_affected_packages == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-summary-*
           path: ./all-summaries
@@ -204,7 +200,7 @@ jobs:
 
       - name: Evaluate Consolidated Mutation Quality Gate
         id: eval-gate
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -290,15 +286,15 @@ jobs:
             const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : "0.00";
             const numScore = parseFloat(overallScore);
 
-            let statusLabel = '❌ FAILED';
+            let statusLabel = 'FAILED';
             if (allPassed && totalMutants > 0 && numScore >= 100) {
-              statusLabel = '✅ HIGH';
+              statusLabel = 'HIGH';
             } else if (allPassed && totalMutants > 0 && numScore >= 98) {
-              statusLabel = '🟡 LOW';
+              statusLabel = 'LOW';
             } else if (allPassed && totalMutants > 0 && numScore >= breakThreshold) {
-              statusLabel = '🟠 WARNING';
+              statusLabel = 'WARNING';
             } else {
-              statusLabel = '❌ FAILED';
+              statusLabel = 'FAILED';
               allPassed = false;
             }
 
@@ -355,37 +351,6 @@ jobs:
               console.error('⚠️ Failed to create commit status:', err.message);
             }
 
-            // Update README.md badge only on main when full suite (all 3 packages) passed
-            if (allPassed && context.ref === 'refs/heads/main' && packages.length >= 3) {
-              const roundedScore = Math.ceil(parseFloat(overallScore));
-              const badgeColor = roundedScore >= 98 ? 'brightgreen' : (roundedScore >= 90 ? 'green' : 'yellow');
-              const readmePath = 'README.md';
-              if (fs.existsSync(readmePath)) {
-                const readme = fs.readFileSync(readmePath, 'utf8');
-                const updatedReadme = readme.replace(
-                  /(img\.shields\.io\/badge\/Mutation_Score-)[^?-]+-[a-z]+(\?[^)\s]*)/g,
-                  (m, p1, p2) => `${p1}${roundedScore}%25-${badgeColor}${p2}`
-                );
-
-                if (updatedReadme !== readme) {
-                  fs.writeFileSync(readmePath, updatedReadme, 'utf8');
-                  console.log(`📝 Updated README.md with Mutation Score: ${roundedScore}%`);
-                  try {
-                    const { execSync } = require('child_process');
-                    execSync('git config user.name "github-actions[bot]"', { stdio: 'inherit' });
-                    execSync('git config user.email "github-actions[bot]@users.noreply.github.com"', { stdio: 'inherit' });
-                    execSync('git add README.md', { stdio: 'inherit' });
-                    execSync(`git commit -m "docs: update mutation score badge to ${roundedScore}% [skip ci]"`, { stdio: 'inherit' });
-                    execSync('git push origin HEAD:main', { stdio: 'inherit' });
-                    console.log(`🚀 Successfully committed and pushed README.md mutation score badge (${roundedScore}%)`);
-                  } catch (gitErr) {
-                    console.error('⚠️ Could not push README update:', gitErr.message);
-                  }
-                } else {
-                  console.log(`ℹ️ README.md already contains mutation score badge for ${roundedScore}%`);
-                }
-              }
-            }
 
             if (!allPassed) {
               core.setFailed(`Consolidated Stryker Mutation Testing Gate failed: score=${overallScore}%, passed=${allPassed}`);

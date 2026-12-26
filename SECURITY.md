@@ -1,4 +1,3 @@
-<!-- Copyright © Erickson Lopez. MIT License. -->
 # Security Policy
 
 `EricksonLopez.RateLimiting` takes software security and vulnerability management seriously. As an edge and infrastructure throttling framework protecting high-throughput distributed systems, maintaining robust defenses against Denial of Service (DoS), algorithmic complexity attacks, and unauthorized state tampering is a primary invariant.
@@ -11,8 +10,8 @@ Security updates and critical patches are actively provided for the following re
 
 | Version | Supported | Target Frameworks | Status |
 |---|:---:|---|---|
-| **1.2.x** | ✅ | .NET 8.0, .NET 9.0, .NET 10.0 | Current Stable Release |
-| **1.0.x** | ⚠️ | .NET 8.0, .NET 9.0, .NET 10.0 | Maintenance Patches Only |
+| **2.0.x** | ✅ | .NET 10.0 LTS (`net10.0`) | Current Release Line |
+| **1.x** | ⚠️ | .NET 8.0, .NET 9.0, .NET 10.0 | Maintenance Patches Only |
 | **< 1.0.0** | ❌ | — | Unsupported |
 
 ---
@@ -44,15 +43,15 @@ You will receive an acknowledgment within 48 hours, followed by regular updates 
 
 The build and release pipelines enforce multi-layered supply chain defenses:
 
-1. **Strong Name Signing**:
-   - All production assemblies are strongly signed using the official key `EricksonLopez.snk` (`PublicKeyToken=f3a287785b2818a1`).
-   - Strong naming guarantees assembly identity, integrity, and tamper-detection across all supported target frameworks (`net8.0`, `net9.0`, `net10.0`).
-2. **SourceLink & Symbol Verification**:
-   - `Microsoft.SourceLink.GitHub` (v8.0.0) is centrally configured via CPM (`Directory.Packages.props`) and applied to all packable projects.
-   - Symbols are packaged into companion `.snupkg` files (`<SymbolPackageFormat>snupkg</SymbolPackageFormat>`), enabling source code verification directly against the committed Git SHA.
-3. **Package Integrity Gate**:
+1. **Dual Strong-Name Signing**:
+   - Local/PR Release builds use `<PublicSign>true</PublicSign>` with the public key blob in `EricksonLopez.snk`, while `publish.yml` restores the full RSA private key from `secrets.SNK_KEY` (`PublicSign=false`).
+   - Strong naming guarantees assembly identity and binding compatibility on `.NET 10.0 LTS` (`net10.0`).
+2. **NuGet Trusted Publishing (OIDC) & Sigstore Attestation**:
+   - Releases authenticate to NuGet.org via OpenID Connect (`NuGet/login`) with `--skip-duplicate` (no long-lived static NuGet API keys) and emit SLSA build provenance attestations (`actions/attest-build-provenance`, verifiable via `gh attestation verify`).
+3. **SourceLink, Symbols & Dependency Auditing**:
+   - `Microsoft.SourceLink.GitHub` (`10.0.401`) is centrally configured via CPM (`Directory.Packages.props`), emitting `.snupkg` symbols (`<SymbolPackageFormat>snupkg</SymbolPackageFormat>`), alongside `<NuGetAudit>true</NuGetAudit>` (`NuGetAuditMode=all`, `NuGetAuditLevel=low`).
+4. **Package Integrity Gate**:
    - The CI pipeline (`ci.yml`) validates each generated `.nupkg` by unzipping the archive in an isolated environment and verifying the presence and integrity of `README.md` and `icon.png`.
-   - Release publication enforces `--skip-duplicate` to prevent accidental overwrites or replay attacks on NuGet Gallery.
 
 ---
 

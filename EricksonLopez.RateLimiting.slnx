@@ -11,11 +11,7 @@
     <Project Path="tests/EricksonLopez.RateLimiting.AotSmokeTest/EricksonLopez.RateLimiting.AotSmokeTest.csproj" />
   </Folder>
   <Folder Name="/samples/">
-    <Project Path="samples/SlidingWindow.Sample/SlidingWindow.Sample.csproj" />
-    <Project Path="samples/Redis.MultiTenant.Sample/Redis.MultiTenant.Sample.csproj" />
-    <Project Path="samples/FailOpen.Sample/FailOpen.Sample.csproj" />
-    <Project Path="samples/NamedPolicies.Sample/NamedPolicies.Sample.csproj" />
-    <Project Path="samples/Showcase/EricksonLopez.RateLimiting.Showcase.csproj" />
+    <Project Path="samples/EricksonLopez.RateLimiting.Showcase/EricksonLopez.RateLimiting.Showcase.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/EricksonLopez.RateLimiting.Benchmarks/EricksonLopez.RateLimiting.Benchmarks.csproj" />

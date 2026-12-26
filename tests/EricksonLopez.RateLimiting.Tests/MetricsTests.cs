@@ -79,8 +79,31 @@ public sealed class MetricsTests : IDisposable
 
             _histogramMeasurements.Should().Contain(m =>
                 m.MetricName == "rate_limit.lease.duration" &&
+                m.Value > 0.0 &&
+                m.Value < 10_000.0 &&
                 object.Equals(m.Tags["limiter.type"], "fixed_window"));
         }
+    }
+
+    [Fact]
+    public void StartTimestamp_AndRecordElapsed_GateStopwatchByListenerAndZeroTimestamp()
+    {
+        // While _listener is active in this test instance, LeaseDuration.Enabled is true -> non-zero timestamp
+        var activeTs = RateLimitingMetrics.StartTimestamp();
+        activeTs.Should().NotBe(0L);
+
+        RateLimitingMetrics.RecordElapsed("zero_ts_probe", "acquired", 0L);
+        lock (_lock)
+        {
+            _histogramMeasurements.Should().Contain(m =>
+                m.MetricName == "rate_limit.lease.duration" &&
+                m.Value == 0.0 &&
+                object.Equals(m.Tags["limiter.type"], "zero_ts_probe"));
+        }
+
+        // Dispose listener so LeaseDuration.Enabled becomes false -> StartTimestamp returns 0L
+        _listener.Dispose();
+        RateLimitingMetrics.StartTimestamp().Should().Be(0L);
     }
 
     [Fact]
@@ -109,7 +132,7 @@ public sealed class MetricsTests : IDisposable
     public void Constants_AreCorrect()
     {
         RateLimitingMetrics.MeterName.Should().Be("EricksonLopez.RateLimiting");
-        RateLimitingMetrics.MeterVersion.Should().Be("1.0.0");
+        RateLimitingMetrics.MeterVersion.Should().Be("2.0.0");
     }
 
     public void Dispose()

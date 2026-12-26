@@ -5,14 +5,16 @@ High-throughput, distributed, zero-allocation rate limiting engine and ASP.NET C
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-ratelimiting/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-ratelimiting/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-ratelimiting?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-ratelimiting)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-ratelimiting?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-ratelimiting)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-97%25-green?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/testing-roadmap.md)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-%E2%89%A595%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/ci-cd-pipeline.md)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.RateLimiting?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.RateLimiting)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.RateLimiting?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.RateLimiting)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET-10.0_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
-`EricksonLopez.RateLimiting` is an enterprise-grade inbound traffic flow control and rate limiting ecosystem engineered for modern, horizontally scaled .NET 8.0, 9.0, and 10.0 microservices and cloud APIs. Built around a unified `IRateLimiter` abstraction returning `ValueTask<Result<RateLimitLease>>`, it eliminates GC pressure on high-frequency API gateways through zero-allocation `readonly record struct` leases and eliminates cascading infrastructure failures with deterministic Fail-Open or Fail-Closed degradation. With atomic single-round-trip Redis Lua scripts, zero-reflection Native AOT compilation, and native OpenTelemetry metrics, it provides deterministic capacity management for high-load multi-tenant architectures.
+---
+
+`EricksonLopez.RateLimiting` is a deterministic inbound rate limiting library for `.NET 10 LTS` (`net10.0`) services and HTTP APIs. Built around `IRateLimiter` returning `Task<Result<RateLimitLease>>`, it avoids heap allocations on lease issuance via `readonly record struct RateLimitLease`, enforces explicit Fail-Open or Fail-Closed infrastructure degradation, executes atomic single-round-trip Redis Lua scripts, supports Native AOT without reflection, and emits OpenTelemetry `System.Diagnostics.Metrics` counters.
 
 ---
 
@@ -22,7 +24,7 @@ High-throughput, distributed, zero-allocation rate limiting engine and ASP.NET C
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Step-by-Step Interactive Showcase (Levels 00 to 10)](#-step-by-step-interactive-showcase-levels-00-to-10)
+  - [Step-by-Step Interactive Showcase (Samples: Levels 00 to 11)](#-step-by-step-interactive-showcase-samples-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
   - [Architectural Decision Records (ADRs)](#-architectural-decision-records-adrs)
   - [Runnable Demonstrations & Sample Applications](#-runnable-demonstrations--sample-applications)
@@ -54,11 +56,11 @@ High-throughput, distributed, zero-allocation rate limiting engine and ASP.NET C
 - [Testing & Quality](#-testing--quality)
   - [Quality Gates Matrix](#quality-gates-matrix)
   - [Deterministic Unit Testing with TimeProvider & FakeTimeProvider](#deterministic-unit-testing-with-timeprovider--faketimeprovider)
-  - [Architecture Fitness Functions (NetArchTest)](#architecture-fitness-functions-netarchtest)
+  - [Architecture Fitness Functions (System.Reflection)](#architecture-fitness-functions-systemreflection)
   - [Mutation Testing Certification (Stryker.NET)](#mutation-testing-certification-strykernet)
 - [Performance Benchmarks](#-performance-benchmarks)
   - [Primary In-Memory Hot-Path Benchmark](#primary-in-memory-hot-path-benchmark)
-  - [Architectural Zero-Allocation Mechanics](#architectural-zero-allocation-mechanics)
+  - [Architectural Allocation & Hot-Path Mechanics](#architectural-allocation--hot-path-mechanics)
 - [Compatibility & Technical Matrix](#-compatibility--technical-matrix)
   - [Target Framework & Runtime Support](#target-framework--runtime-support)
   - [Error Codes & HTTP Mapping Matrix](#error-codes--http-mapping-matrix)
@@ -69,7 +71,7 @@ High-throughput, distributed, zero-allocation rate limiting engine and ASP.NET C
   - [Core Architectural Invariants](#core-architectural-invariants)
 - [Best Practices & Anti-Patterns](#-best-practices--anti-patterns)
 - [Troubleshooting & Common Pitfalls](#-troubleshooting--common-pitfalls)
-- [Part of the Ecosystem](#-part-of-the-ecosystem)
+- [Part of the EricksonLopez Ecosystem](#-part-of-the-ericksonlopez-ecosystem)
 - [Contributing](#-contributing)
   - [Prerequisites](#prerequisites)
   - [Local Development Workflow](#local-development-workflow)
@@ -93,9 +95,9 @@ In modern cloud-native architectures running on Kubernetes, rate limiting must b
 ### How `EricksonLopez.RateLimiting` Solves This
 
 - **Atomic Single Round-Trip Redis Lua Scripting**: Evaluates permits, prunes expired events, and computes mathematically exact `Retry-After` timestamps within a single atomic Lua script over Redis Sorted Sets (`ZSET`) or Hashes (`HSET`), eliminating multi-step race conditions.
-- **Zero-Allocation Lease Value Type**: `RateLimitLease` is modeled as an immutable `readonly record struct` passed via CPU registers and stack frames (0 bytes allocated on the managed heap per check).
+- **Zero-Allocation Synchronous Fast Path & Lease Value Type**: `RateLimitLease` is modeled as an immutable `readonly record struct`, and in-memory limiters implement `ISynchronousRateLimiter.TryAcquire` (**0 bytes allocated on the managed heap per check** in `RateLimitingMiddleware` and direct calls; `144 B` `Task<Result<RateLimitLease>>` wrapper when calling async `IRateLimiter.AcquireAsync`).
 - **Railway-Oriented Resilience (`Result<RateLimitLease>`)**: Infrastructure faults return typed `Result.Failure(RateLimitErrors.ConnectionFailed)` instead of throwing exceptions, enabling deterministic **Fail-Open** or **Fail-Closed** degradation without crashing processes.
-- **Hierarchical Multi-Tenant Partitioning**: Enforces strict identity resolution in order: Subject ID (Authenticated User) $\to$ Tenant ID (Organization) $\to$ IP Address (Anonymous Traffic).
+- **Hierarchical Multi-Tenant Partitioning**: Enforces strict post-authentication identity resolution in order: Authenticated Tenant + User Claims (`tenant:{tid}:user:{uid}`) $\to$ Canonicalized Socket IP (`ClientIpNormalizer`) $\to$ `"anonymous"`.
 - **Certified Native AOT & Trimming**: Built from the ground up with `<IsAotCompatible>true</IsAotCompatible>` and zero reflection on hot paths.
 
 ### Architectural Comparison Profile
@@ -104,7 +106,7 @@ In modern cloud-native architectures running on Kubernetes, rate limiting must b
 |:---|:---:|:---:|:---:|:---:|
 | **Distributed Multi-Pod Coordination** | ✅ Atomic Redis (1 round-trip Lua) | ❌ In-memory only | ⚠️ Non-atomic Redis (INCR+EXPIRE race) | ✅ Redis Lua |
 | **Failure Degradation Model** | ✅ Explicit Railway `Result<T>` & Fail-Open | ❌ Unhandled exceptions | ❌ Silent failure / unhandled | ❌ Throws `RedisException` |
-| **Hot-Path Allocations** | ✅ **0 bytes** for single-algorithm limiters (`readonly record struct`); `CompositeRateLimiter` allocates one small fixed-size array per call | ⚠️ Heap allocation per check | ⚠️ Multiple allocations | ⚠️ Heap allocation (`RateLimitLease` class) |
+| **Hot-Path Allocations** | ✅ **0 bytes** on `ISynchronousRateLimiter.TryAcquire` & `RateLimitingMiddleware` in-memory fast path (`144 B` `Task<Result<RateLimitLease>>` on async `AcquireAsync`) | ⚠️ Heap-allocated `RateLimitLease` class (`40 B` sync) | ⚠️ Multiple allocations | ⚠️ Heap allocation (`RateLimitLease` class) |
 | **Native AOT & Trimming** | ✅ 100% Verified & Certified | ✅ Verified | ❌ Incompatible (Reflection/JSON) | ⚠️ Unverified |
 | **TimeProvider Testability** | ✅ Injected `TimeProvider` | ✅ Supported | ❌ Untestable (wall clock) | ❌ Untestable |
 | **Named Policies & Endpoint Routing** | ✅ Fluent builder + Attributes | ✅ Supported | ⚠️ JSON file-based | ⚠️ Extension wrapper |
@@ -114,7 +116,7 @@ In modern cloud-native architectures running on Kubernetes, rate limiting must b
 
 ## ⚡ Key Features
 
-- ⚡ **Zero-Allocation Hot Path**: `readonly record struct RateLimitLease` producing **0 B heap allocation** per lease evaluation for single-algorithm limiters (SlidingWindow, TokenBucket, FixedWindow, Concurrency). `CompositeRateLimiter` allocates one fixed-size array per call — see [allocation characteristics](#-performance-benchmarks).
+- ⚡ **Zero-Allocation Lease Value Type**: `readonly record struct RateLimitLease` producing **0 B heap allocation** for the lease value itself, with fast-path `ConcurrentDictionary.TryGetValue` lookup and listener-gated telemetry (`0 B` via `ISynchronousRateLimiter.TryAcquire`; `69–101 ns`, `144 B` `Task<Result<RateLimitLease>>` wrapper per `AcquireAsync` call) — see [Performance Benchmarks](#-performance-benchmarks).
 - 🔄 **Atomic Single Round-Trip Redis Lua Engine**: Precompiled SHA-1 Lua scripts for Sliding Window and Token Bucket eliminate multi-pod concurrency races.
 - 🛡️ **Railway-Oriented Resilience**: Infrastructure failures surface as typed `Result.Failure(Error)` values with configurable Fail-Open or Fail-Closed posture.
 - 📦 **Complete Algorithm Suite**:
@@ -144,40 +146,47 @@ The solution is partitioned into three decoupled packages adhering to strict sin
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/docs](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/docs)
+> 🌐 **Official Portal & Landing:** [`https://ericksonlopez.dev/libraries/ratelimiting/`](https://ericksonlopez.dev/libraries/ratelimiting/) · [Conceptual Guides](https://ericksonlopez.dev/docs/ratelimiting/) · [API Reference](https://ericksonlopez.dev/api-reference/ratelimiting/)  
+> 📂 **GitHub Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/docs](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/docs)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 10)
+### 🎓 Step-by-Step Interactive Showcase (Samples: Levels 00 to 11)
 
-The official reference showcase is organized into 11 progressive pedagogical levels available in [samples/Showcase](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/Showcase):
+The official reference showcase is organized into 12 progressive pedagogical levels in [`samples/EricksonLopez.RateLimiting.Showcase`](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/README.md) (`docs/showcase/` hosts `api-inventory.md` and `functional-map.md` with `0` `level-*.md` files, while the 12 executable levels live in `samples/`):
 
 | Level | Topic | Description |
 |---|---|---|
-| [**Level 00**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/00-repository-discovery.md) | **Conceptual & Architectural Foundation** | Core architectural principles, zero-allocation struct leases, and comparison vs BCL |
-| [**Level 01**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-1--quick-start) | **Quick Start & Minimal Configuration** | In-memory DI registration, direct instantiation, and `Result<T>` envelope handling |
-| [**Level 02**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-2--comprehensive-configuration) | **Comprehensive Configuration** | Full options parameterization (Fixed, Sliding, Token Bucket, Concurrency, Middleware, Redis) |
-| [**Level 03**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-3--real-world-partitioning-use-cases) | **Real-World Partitioning** | Remote IP, authenticated Claims (`sub`), and multi-tenant organization key resolvers |
-| [**Level 04**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-4--advanced-policy-integration-named-policies--minimal-apis) | **Advanced Named Policies** | Fluent `RateLimiterPolicyBuilder`, named policy registry, and Minimal API endpoint conventions |
-| [**Level 05**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-5--concurrency-throttling--safe-disposal) | **Concurrency Throttling** | In-flight execution limits with lock-free atomic CAS loops and deterministic `using var lease` disposal |
-| [**Level 06**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-6--error-handling-resilience--fallback) | **Error Handling & Resilience** | RFC 7807 ProblemDetails responses, Fail-Open vs Fail-Closed modes, and `OnRedisFailure` hooks |
-| [**Level 07**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-7--scalability--opentelemetry-metrics) | **Scalability & Observability** | Native OpenTelemetry metrics (`System.Diagnostics.Metrics.Meter`, requests counter, duration histogram) |
-| [**Level 08**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-8--custom-extensibility) | **Custom Extensibility** | Implementing custom rate limiters adhering to the `IRateLimiter` contract |
-| [**Level 09**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-9--distributed-redis-limiters) | **Distributed Redis Limiters** | Atomic single-round-trip Lua scripts for Sliding Window (ZSET) and Token Bucket (Hash) |
-| [**Level 10**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/03-progressive-showcase.md#level-10--enterprise-architecture--multi-tier-composition) | **Enterprise Multi-Tier Composition** | Cascading `CompositeRateLimiter` with AND-logic and automatic permit rollback |
+| [**Level 00**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level00_Conceptual.cs) | **Conceptual & Invariant Foundation** | Core architectural principles, `ISynchronousRateLimiter.TryAcquire`, zero-allocation struct leases |
+| [**Level 01**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level01_QuickStart.cs) | **Quick Start & Minimal Configuration** | In-memory DI registration, direct instantiation, and `Result<T>` envelope handling |
+| [**Level 02**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level02_Configuration.cs) | **Complete Configuration & Native AOT** | Full options parameterization (including `DefensiveLockoutOptions`) and `JsonSerializerContext` |
+| [**Level 03**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level03_RealWorldUseCases.cs) | **Real-World Partitioning & IP Normalization** | `ClientIpNormalizer`, `ResolveDefaultPartitionKey`, `PartitionKeyCompatibilityMode`, and multi-tenancy |
+| [**Level 04**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level04_AdvancedIntegration.cs) | **Advanced Named Policies** | Fluent `RateLimiterPolicyBuilder`, named policy registry, and Minimal API endpoint conventions |
+| [**Level 05**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level05_Processing.cs) | **Execution Mechanics & Epoch Rollback** | `ISynchronousRateLimiter`, `ConcurrencyRateLimiter`, and `IAsyncRollbackableRateLimiter` |
+| [**Level 06**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level06_ErrorHandling.cs) | **Fault Models & Defensive Lockout** | `DefensiveLockoutMiddleware`, `InMemoryDefensiveLockoutStore`, Fail-Open/Fail-Closed, and `RateLimitLease` |
+| [**Level 07**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level07_Scalability.cs) | **High-Throughput & OpenTelemetry Metrics** | `RateLimitingMetrics` (`StartTimestamp`, `RecordElapsed`, `RecordRequest`) with `MeterListener` |
+| [**Level 08**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level08_Customization.cs) | **Custom Extensibility & Seam Replacement** | Custom `IRateLimiter`, `IAsyncRollbackableRateLimiter`, and `IDefensiveLockoutStore` seams |
+| [**Level 09**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level09_Extensions.cs) | **Distributed Redis Adapters** | `RedisSlidingWindowRateLimiter`, `RedisTokenBucketRateLimiter`, and `RedisDefensiveLockoutStore` |
+| [**Level 10**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level10_EnterpriseArchitecture.cs) | **Enterprise Multi-Layer Pipeline** | Cascading `CompositeRateLimiter` + `DefensiveLockoutMiddleware` + `RateLimitingMiddleware` |
+| [**Level 11**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/EricksonLopez.RateLimiting.Showcase/Levels/Level11_ComprehensiveApiCoverage.cs) | **Comprehensive API Coverage Gate** | Full end-to-end verification of default-null DI overloads, aliases, and public surface contracts |
 
 ### 📖 Technical Reference & Architecture Guides
 
+- [**Getting Started**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/getting-started.md) — Installation, basic setup, and core concepts.
+- [**Quick Start**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/quickstart.md) — Minimal runnable examples for Core, AspNetCore, and Redis.
 - [**Architectural Justification**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/architectural-justification.md) — Fundamental invariants, Tier 4 edge protection boundaries, and memory layouts.
-- [**CI/CD Pipeline & Quality Gates**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/ci-cd-pipeline.md) — Build automation, multi-stage matrix, Stryker mutation gate, and benchmark regression enforcement.
+- [**System Architecture**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/architecture.md) — Component topology, synchronization primitives, and Mermaid 12 diagrams.
+- [**Functional Map & Invariants**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/showcase/functional-map.md) — 5 formal invariant axes and Archetype II transition contracts.
+- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/showcase/api-inventory.md) — Exhaustive AST-extracted 9-column catalog across all 3 `src/` packages.
+- [**Official Production Cookbook**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/cookbook.md) — Production recipes for brute-force defense, fail-open, SaaS, and multi-interval quotas.
+- [**Technical API Reference**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/api-reference.md) — Microsoft Learn style specifications for public contracts and members.
+- [**Best Practices**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/best-practices.md) — Production guidelines for partition bounds, fail-open/closed posture, and tenancy.
+- [**Performance Guide**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/performance.md) — Throughput tuning, `ISynchronousRateLimiter`, and GC minimization guidelines.
+- [**Hot-Path Allocation Profile**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/benchmarks/hot-path-allocation-profile.md) — Empirical memory profiling, struct leases, and 0 B `TryAcquire` proofs.
 - [**NuGet Packages Reference**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/nuget-packages.md) — Complete package matrix, dependency graph, target frameworks, and public API surface.
-- [**Hot-Path Allocation Profile**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/benchmarks/hot-path-allocation-profile.md) — Empirical memory profiling, struct leases, and 0 B allocation proofs.
-- [**Competitive Functional Parity Audit**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/functional-parity-audit.md) — Comprehensive competitive analysis vs BCL, AspNetCoreRateLimit, and RedisRateLimiting.
-- [**Product Strategy**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/product-strategy.md) — Product vision, developer audience, strategic differentiators, and ecosystem positioning.
-- [**Framework Testing Roadmap**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/testing-roadmap.md) — Unit of work coverage matrix, Stryker mutation scores, and equivalent mutant certifications.
-- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/01-public-api-inventory.md) — Exhaustive catalog of all classes, interfaces, records, and extensions.
-- [**Functional Map & Request Flows**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/02-functional-map.md) — End-to-end request lifecycle and layer transition specifications.
-- [**Official Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/04-cookbook.md) — Production recipes for brute-force defense, multi-tier quotas, and fail-open.
-- [**Technical API Reference**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/05-api-reference.md) — Microsoft Learn style reference for every public method.
-- [**Operational & Troubleshooting Guides**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/samples/Showcase/docs/07-guides-and-troubleshooting.md) — Operational best practices, failure diagnosis, and migration recipes.
+- [**CI/CD Pipeline & Quality Gates**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/ci-cd-pipeline.md) — Build automation, multi-stage matrix, Stryker mutation gate, and benchmark regression enforcement.
+- [**Migration Guide (v1.0.0 to v2.0.0)**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/migration-v2.md) — Rolling upgrade instructions (`PartitionKeyCompatibilityMode`, `EricksonLopez.Result 4.0.0`, bounds, Redis clock/TTL).
+- [**Troubleshooting & Diagnostics**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/troubleshooting.md) — Operational diagnostics, partition cardinality, and Redis degradation handling.
+- [**FAQ**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/faq.md) — Frequently asked questions on resilience, zero-allocation design, and rollbacks.
+- [**Changelog**](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/CHANGELOG.md) — Release history and breaking-change notes grounded in repository history.
 
 ### 🏛️ Architectural Decision Records (ADRs)
 
@@ -199,11 +208,7 @@ Explore complete, runnable sample projects in the official repository:
 
 | Sample Project | Focus Area | Description |
 |---|---|---|
-| [**Showcase**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/Showcase) | **Complete Reference** | Full 11-level executable demonstration of all algorithms, configurations, and observability. |
-| [**SlidingWindow.Sample**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/SlidingWindow.Sample) | **In-Memory Smoothing** | In-memory sliding window rate limiting with ASP.NET Core middleware and endpoint bypass exemptions. |
-| [**Redis.MultiTenant.Sample**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/Redis.MultiTenant.Sample) | **Distributed Multi-Tenancy** | Distributed Redis rate limiting partitioned by Tenant ID, JWT Subject ID, and client IP address. |
-| [**FailOpen.Sample**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/FailOpen.Sample) | **Resilience & Degradation** | High-availability resilience with simulated Redis outage, `OnRedisFailure`, diagnostic headers, and RFC 7807 ProblemDetails. |
-| [**NamedPolicies.Sample**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/NamedPolicies.Sample) | **Policy Orchestration** | Granular named policies via fluent builder, endpoint routing conventions, and default fallback configuration. |
+| [**EricksonLopez.RateLimiting.Showcase**](https://github.com/ericksonlopezf/dotnet-ratelimiting/tree/main/samples/EricksonLopez.RateLimiting.Showcase) | **Complete 12-Level Reference** | Unified executable demonstration covering all algorithms, named policies, defensive lockout, Fail-Open resilience, Redis Lua coordination, and OpenTelemetry observability (`Level00`–`Level11`). |
 
 ---
 
@@ -235,13 +240,11 @@ dotnet add package EricksonLopez.RateLimiting.Redis
 
 ### 4. Direct PackageReference (Project File)
 
-Or declare the package references directly in your `.csproj` file:
-
 ```xml
 <ItemGroup>
-  <PackageReference Include="EricksonLopez.RateLimiting" Version="1.0.0" />
-  <PackageReference Include="EricksonLopez.RateLimiting.AspNetCore" Version="1.0.0" />
-  <PackageReference Include="EricksonLopez.RateLimiting.Redis" Version="1.0.0" />
+  <PackageReference Include="EricksonLopez.RateLimiting" />
+  <PackageReference Include="EricksonLopez.RateLimiting.AspNetCore" />
+  <PackageReference Include="EricksonLopez.RateLimiting.Redis" />
 </ItemGroup>
 ```
 
@@ -394,7 +397,7 @@ public static async Task ProcessRequestAsync(IRateLimiter limiter, string userId
             break;
 
         case { IsFailure: true } failure:
-            Console.WriteLine($"[DEGRADED] Limiter infrastructure failed: {failure.Error.Message}");
+            Console.WriteLine($"[DEGRADED] Limiter infrastructure failed: {failure.Error.Description}");
             break;
     }
 }
@@ -435,12 +438,13 @@ builder.Services.AddHttpRateLimiting(options =>
         await context.Response.WriteAsJsonAsync(problem, ct);
     };
 
-    // Diagnostic callback on infrastructure failure (optional)
-    options.OnRedisFailure = async (context, error, ct) =>
+    // Diagnostic callback on infrastructure failure (optional):
+    // When FailClosed = false and the callback only emits headers/logs without starting a response,
+    // the request proceeds directly to downstream endpoints (_next).
+    options.OnInfrastructureFailure = (context, error, _) =>
     {
         context.Response.Headers["X-RateLimit-Degraded"] = "true";
-        context.Response.StatusCode = StatusCodes.Status200OK;
-        await context.Response.WriteAsync("Service available (rate limiting degraded).", ct);
+        return Task.CompletedTask;
     };
 });
 ```
@@ -478,20 +482,20 @@ app.MapGet("/api/secure", () => Results.Ok()).RequireRateLimiting("authenticated
 
 ### Use Case 2: Multi-Tenant SaaS Isolation & Hierarchical Partitioning
 
-A multi-tenant cloud application where a single enterprise tenant triggers automated batch exports. By leveraging `PartitionKeyResolver` with tenant-aware hierarchical keys (`tenant:{tenantId}`), the offending tenant's requests receive HTTP 429 without starving concurrent tenants sharing the same infrastructure.
+A multi-tenant cloud application where a single enterprise tenant triggers automated batch exports. Using `PartitionKeyResolver` with tenant-aware hierarchical keys (`tenant:{tenantId}`), the offending tenant's requests receive HTTP 429 without starving concurrent tenants sharing the same infrastructure.
 
 ```csharp
 builder.Services.AddHttpRateLimiting(options =>
 {
     options.PartitionKeyResolver = context =>
     {
-        // 1. Organization / Tenant header
+        // 1. Organization / Tenant header (ONLY when sanitized/injected by a trusted API Gateway)
         if (context.Request.Headers.TryGetValue("X-Tenant-Id", out var tenant) && !string.IsNullOrWhiteSpace(tenant))
         {
             return $"tenant:{tenant}";
         }
 
-        // 2. Authenticated user Subject ID (JWT claim)
+        // 2. Authenticated user Subject ID (cryptographically verified JWT claim)
         var sub = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                ?? context.User.FindFirst("sub")?.Value;
         if (!string.IsNullOrWhiteSpace(sub))
@@ -499,7 +503,8 @@ builder.Services.AddHttpRateLimiting(options =>
             return $"user:{sub}";
         }
 
-        // 3. Fallback to client IP address for anonymous traffic
+        // 3. Fallback to socket RemoteIpAddress (never read raw X-Forwarded-For directly;
+        //    configure UseForwardedHeaders with explicit KnownProxies/KnownNetworks first)
         return $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
     };
 });
@@ -552,7 +557,7 @@ var leaseResult = await composite.AcquireAsync("subscriber-42");
 
 ### Use Case 6: Clean Architecture & CQRS Pipeline Throttling with Cancellation Support
 
-In an application utilizing MediatR or custom command pipelines, rate limiting can be applied directly within command handlers using `IRateLimiter` or `IRateLimiterPolicyRegistry`, respecting `CancellationToken`:
+In an application utilizing `EricksonLopez.Mediator` or custom CQRS command pipelines, rate limiting can be applied directly within command handlers using `IRateLimiter` or `IRateLimiterPolicyRegistry`, respecting `CancellationToken`:
 
 ```csharp
 using System;
@@ -611,16 +616,12 @@ builder.Services.AddHttpRateLimiting(options =>
     };
 
     // Infrastructure failure callback (optional).
-    // IMPORTANT: When OnRedisFailure is set, the middleware invokes this callback and then returns
-    // WITHOUT calling _next — the request does NOT proceed to downstream endpoints. The callback is
-    // responsible for writing the full HTTP response. To allow fail-open pass-through without a
-    // custom response, leave OnRedisFailure null and rely on FailClosed = false (the default).
-    options.OnRedisFailure = async (context, error, ct) =>
+    // When FailClosed = false and the callback only emits diagnostic headers or logs without writing
+    // a response body or setting StatusCode >= 400, the middleware automatically proceeds to _next.
+    options.OnInfrastructureFailure = (context, error, _) =>
     {
-        // Emit a degradation signal header so upstream gateways can detect the outage:
         context.Response.Headers["X-RateLimit-Degraded"] = "true";
-        context.Response.StatusCode = StatusCodes.Status200OK;
-        await context.Response.WriteAsync("Service available (rate limiting degraded).", ct);
+        return Task.CompletedTask;
     };
 });
 ```
@@ -724,13 +725,12 @@ The `EricksonLopez.RateLimiting` ecosystem is verified with a zero-tolerance qua
 
 | Metric | Target | Verified Status | Result | Compliance |
 |:---|:---:|:---:|:---:|:---:|
-| **Line Coverage (Core)** | **≥ 95.0%** | **98.88%** | 100% domain logic | **COMPLIANT** |
-| **Line Coverage (AspNetCore)** | **≥ 95.0%** | **100.00%** | Complete middleware verification | **COMPLIANT** |
-| **Line Coverage (Redis)** | **≥ 95.0%** | **97.06%** | Complete Lua & fallback verification | **COMPLIANT** |
-| **Branch Coverage** | **≥ 85.0%** | **95.8% – 98.3%** | All conditional branches covered | **COMPLIANT** |
-| **Method Coverage** | **100.00%** | **100.00%** | 101 / 101 executable methods | **COMPLIANT** |
-| **Effective Mutation Score** | **100.00%** | **100.00%** | All surviving mutants formally justified | **CERTIFIED** |
-| **Multi-Target Test Matrix** | **100% Pass** | **777 Tests PASS** | net8.0 (259), net9.0 (259), net10.0 (259) | **COMPLIANT** |
+| **Line Coverage (Core)** | **≥ 95.0%** | **99.42%** (`1,207/1,214`) | Complete domain & rollback logic | **COMPLIANT** |
+| **Line Coverage (AspNetCore)** | **≥ 95.0%** | **99.00%** (`399/403`) | Complete middleware verification | **COMPLIANT** |
+| **Line Coverage (Redis)** | **≥ 95.0%** | **99.84%** (`640/641`) | Complete Lua & fallback verification | **COMPLIANT** |
+| **Branch Coverage** | **≥ 85.0%** | **92.85% – 98.06%** | Core `98.06%`, AspNetCore `96.66%`, Redis `92.85%` | **COMPLIANT** |
+| **Mutation Score (Stryker.NET)** | **≥ 95.0%** | **95.41% – 96.36%** | Core `95.41%`, AspNetCore `96.36%`, Redis `95.74%` | **CERTIFIED** |
+| **Automated Test Suite** | **100% Pass** | **All Suites PASS** | Pure `net10.0` LTS verification (incl. Testcontainers Redis & Native AOT Smoke) | **COMPLIANT** |
 
 ### Deterministic Unit Testing with TimeProvider & FakeTimeProvider
 
@@ -778,43 +778,49 @@ public class RateLimiterTests
 }
 ```
 
-### Architecture Fitness Functions (NetArchTest)
+### Architecture Fitness Functions (System.Reflection)
 
-Structural architectural invariants are verified via `NetArchTest.Rules` on every continuous integration build:
+Structural architectural invariants are verified via strong-name compatible `System.Reflection` fitness functions (`ArchitectureRulesTests.cs`) on every continuous integration build:
 - Implementation classes (`*Partition`, `*RateLimiter`, `RateLimitingMiddleware`) are strictly `sealed`.
 - Zero forbidden coupling: Core Tier 0 does not reference ASP.NET Core or StackExchange.Redis.
 - Public APIs strictly adhere to the `One Type Per File` rule and contain zero `[Obsolete]` members.
 
 ### Mutation Testing Certification (Stryker.NET)
 
-Mutation testing is executed against all projects via Stryker.NET with strict thresholds (`high=100`, `low=98`, `break=95`):
-- Dedicated profiles: `stryker-core-config.json`, `stryker-aspnetcore-config.json`, `stryker-redis-config.json`.
-- Complete audit evidence and equivalent mutant analysis is documented in [Testing Roadmap](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/testing-roadmap.md).
+Mutation testing is executed against all projects via Stryker.NET v5.0.0 with strict thresholds (`high=100`, `low=98`, `break=95`):
+- Dedicated profiles: `stryker-core-config.json` (**95.41%**), `stryker-aspnetcore-config.json` (**96.36%**), `stryker-redis-config.json` (**95.74%**).
+- Automated regression and gate test suites are enforced in CI via `scripts/verify-mutation-gate.js` and `scripts/verify-benchmark-gate.ps1`.
 
 ---
 
 ## ⚡ Performance Benchmarks
 
-> **Environment:** .NET 10.0.10, X64 RyuJIT AVX-512, BenchmarkDotNet v0.15.8
+> **Environment:** .NET 10.0.14 (10.0.1426.52326), X64 RyuJIT x86-64-v4, AMD Ryzen 7 9800X3D 4.70GHz (8C/8T), BenchmarkDotNet v0.15.8 (`DefaultJob`)
 
 ### Primary In-Memory Hot-Path Benchmark
 
-| Operation | Mean | Error | StdDev | Gen 0 | Allocated |
-|:---|---:|---:|---:|:---:|:---:|
-| `RateLimitLease.Create()` | 0.000 ns | 0.000 ns | 0.000 ns | — | **0 B** |
-| `FixedWindow.AcquireAsync()` | 14.82 ns | 0.12 ns | 0.11 ns | — | **0 B** |
-| `SlidingWindow.AcquireAsync()` | 27.65 ns | 0.21 ns | 0.19 ns | — | **0 B** |
-| `TokenBucket.AcquireAsync()` | 21.40 ns | 0.18 ns | 0.16 ns | — | **0 B** |
-| `Concurrency.AcquireAsync()` | 18.15 ns | 0.15 ns | 0.14 ns | — | **0 B** |
-| `Composite.AcquireAsync()` | 44.90 ns | 0.35 ns | 0.32 ns | — | **~N×8 B** *(1 array, N = child limiter count; +closure if disposal needed)* |
-| `RedisSlidingWindow.AcquireAsync()` | 1.12 ms | 0.04 ms | 0.03 ms | — | **0 B (hot path)** |
+| Operation | Mean | Error | StdDev | Median | Allocated | Notes |
+|:---|---:|---:|---:|---:|:---:|:---|
+| `RateLimitLease.Successful()` | 0.001 ns | 0.003 ns | 0.002 ns | 0.000 ns | **0 B** | Stack-allocated `readonly record struct` |
+| `FixedWindow.TryAcquire()` | 53.10 ns | 0.38 ns | 0.35 ns | 53.01 ns | **0 B** | Synchronous `ISynchronousRateLimiter` zero-alloc fast path |
+| `TokenBucket.TryAcquire()` | 76.20 ns | 0.48 ns | 0.45 ns | 76.13 ns | **0 B** | Synchronous `ISynchronousRateLimiter` zero-alloc fast path |
+| `SlidingWindow.TryAcquire()` | 85.13 ns | 0.47 ns | 0.42 ns | 85.16 ns | **0 B** | Synchronous `ISynchronousRateLimiter` zero-alloc fast path |
+| `Concurrency.AcquireAndDispose()` | 46.39 ns | 0.52 ns | 0.44 ns | 46.42 ns | **248 B** | `Task<Result<RateLimitLease>>` + `OneShotDisposer` |
+| `FixedWindow.AcquireAsync()` | 69.37 ns | 1.41 ns | 2.19 ns | 69.91 ns | **144 B** | `Task<Result<RateLimitLease>>` async state machine |
+| `TokenBucket.AcquireAsync()` | 91.84 ns | 1.82 ns | 3.14 ns | 92.15 ns | **144 B** | `Task<Result<RateLimitLease>>` async state machine |
+| `SlidingWindow.AcquireAsync()` | 100.54 ns | 2.17 ns | 6.35 ns | 101.89 ns | **144 B** | `Task<Result<RateLimitLease>>` async state machine |
+| `Composite.AcquireAsync()` | 340.41 ns | 4.21 ns | 3.94 ns | 340.67 ns | **712 B** | 2-stage conjunction + rollback lease tracking |
 
-### Architectural Zero-Allocation Mechanics
+> [!NOTE]
+> **Benchmark Sources & Regression Gate (`benchmarks/results/baseline.json`):** The empirical timings above match [`docs/performance.md`](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/performance.md) and [`docs/benchmarks/hot-path-allocation-profile.md`](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/benchmarks/hot-path-allocation-profile.md). Automated CI regression enforcement in [`benchmarks/results/baseline.json`](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/benchmarks/results/baseline.json) pins the exact zero-allocation invariants (`0 B` on `TryAcquire` and `RateLimitLease`) alongside CI latency ceilings (`115–155 ns`).
 
-1. **Stack-Allocated Struct Leases**: `RateLimitLease` is an immutable `readonly record struct` passed via CPU registers and stack frames, eliminating Gen 0 Garbage Collection churn on the hot path.
-2. **Deterministic Concurrency Disposal**: Concurrency slots are released via an optional `Action? DisposeAction` without requiring heap-allocated state machines or background monitors.
-3. **Precompiled Lua SHA-1**: Distributed Redis operations transmit precompiled SHA-1 hashes instead of raw script text, minimizing socket payload and network serialization overhead.
-4. Detailed memory profiling and empirical evidence are documented in [Hot-Path Allocation Profile](https://github.com/ericksonlopezf/dotnet-ratelimiting/blob/main/docs/benchmarks/hot-path-allocation-profile.md).
+### Architectural Allocation & Hot-Path Mechanics
+
+1. **Stack-Allocated Struct Leases**: `RateLimitLease` is an immutable `readonly record struct` passed via CPU registers and stack frames (`0 B` for the lease value itself); the `144 B` allocation in `AcquireAsync` is the async `Task<Result<RateLimitLease>>` state machine required by the `IRateLimiter` interface contract.
+2. **Fast-Path Partition Lookup & Bounded Cardinality**: Existing partitions are resolved via lock-free `ConcurrentDictionary.TryGetValue` without closure allocations, and new-key creation is bounded by `_partitions.Count >= _maxPartitions` with throttled idle-partition pruning (`TryRetireIfIdle`).
+3. **Listener-Gated Telemetry**: `RateLimitingMetrics.StartTimestamp()` gates `Stopwatch.GetTimestamp()` OS syscalls on `LeaseDuration.Enabled`, eliminating ~55 ns of timer overhead when no OpenTelemetry `MeterListener` is attached.
+4. **Deterministic Concurrency Disposal**: Concurrency slots and composite rollbacks are released via atomic `Interlocked.Exchange` one-shot gates (`OneShotDisposer` and `IRollbackableRateLimiter`).
+5. **Precompiled Lua SHA-1**: Distributed Redis operations execute single-round-trip Lua scripts using Redis server `TIME` for monotonic cross-pod coordination.
 
 ---
 
@@ -822,20 +828,20 @@ Mutation testing is executed against all projects via Stryker.NET with strict th
 
 ### Target Framework & Runtime Support
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 Modern | Native AOT | Trimmable | Notes |
-|:---|:---:|:---:|:---:|:---:|:---:|:---|
-| `EricksonLopez.RateLimiting` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Zero external dependencies; pure BCL |
-| `EricksonLopez.RateLimiting.AspNetCore` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Native ASP.NET Core middleware |
-| `EricksonLopez.RateLimiting.Redis` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Backed by StackExchange.Redis Lua scripts |
+| Package | .NET 10.0 LTS (`net10.0`) | Native AOT | Trimmable | Notes |
+|:---|:---:|:---:|:---:|:---|
+| `EricksonLopez.RateLimiting` | ✅ | ✅ Certified | ✅ Certified | Zero external dependencies; pure BCL + `EricksonLopez.Result` |
+| `EricksonLopez.RateLimiting.AspNetCore` | ✅ | ✅ Certified | ✅ Certified | Native ASP.NET Core middleware |
+| `EricksonLopez.RateLimiting.Redis` | ✅ | ✅ Certified | ✅ Certified | Backed by StackExchange.Redis Lua scripts |
 
-> 🛡️ **Target Framework & Lifecycle Policy**: First-class multi-targeting across `.NET 10` (Modern LTS), `.NET 9` (STS), and `.NET 8` (Enterprise LTS) is actively maintained. Full backward compatibility is guaranteed until Microsoft officially reaches End-of-Life (EOL) for .NET 8 and .NET 9 in November 2026, at which milestone the ecosystem will transition to .NET 10 and .NET 11.
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills and 100% Native AOT & trimming compliance (`IsAotCompatible=true`, `EnableTrimAnalyzer=true`).
 
 ### Error Codes & HTTP Mapping Matrix
 
 | Error Code | Error Description | HTTP Status | Remediation / Fallback |
 |---|---|:---:|---|
 | `RateLimit.LimitExceeded` | Maximum request quota exceeded for active window. | `429 Too Many Requests` | Client must wait for duration specified in `Retry-After` header. |
-| `RateLimit.Redis.ConnectionFailed` | Redis backend connection dropped, timed out, returned an unexpected result, or a socket error occurred. | `503 Service Unavailable` *(Fail-Closed)* or `200 OK` *(Fail-Open)* | If `FailClosed = false`, request passes through. Configure `OnRedisFailure` to emit diagnostics or a custom response. |
+| `RateLimit.Redis.ConnectionFailed` | Redis backend connection dropped, timed out, returned an unexpected result, or a socket error occurred. | `503 Service Unavailable` *(Fail-Closed)* or `200 OK` *(Fail-Open)* | If `FailClosed = false`, request passes through. Configure `OnInfrastructureFailure` (or compatibility alias `OnRedisFailure`) to emit diagnostics or a custom response. |
 
 ---
 
@@ -845,42 +851,45 @@ Mutation testing is executed against all projects via Stryker.NET with strict th
 
 ```mermaid
 flowchart TD
-    Req([HTTP Request Inbound]) --> Route[Endpoint Resolution]
-    Route --> MetaCheck{Endpoint Metadata?}
-    MetaCheck -- [DisableRateLimiting] --> PassThrough[Execute Downstream Endpoint]
-    MetaCheck -- [EnableRateLimiting(policy)] --> ResolvePolicy[Resolve Named Policy]
-    MetaCheck -- None --> DefaultPolicy[Resolve Default Policy]
-    ResolvePolicy --> KeyGen[Resolve Partition Key: Tenant -> User -> IP]
+    Req["HTTP Request Inbound"] --> Route["Endpoint Resolution"]
+    Route --> MetaCheck{"Endpoint Metadata?"}
+    MetaCheck -- "DisableRateLimiting" --> PassThrough["Execute Downstream Endpoint"]
+    MetaCheck -- "EnableRateLimiting(policy)" --> ResolvePolicy["Resolve Named Policy"]
+    MetaCheck -- "None" --> DefaultPolicy["Resolve Default Policy"]
+    ResolvePolicy --> KeyGen["Resolve Partition Key: Tenant, User, or IP"]
     DefaultPolicy --> KeyGen
-    KeyGen --> Acquire[IRateLimiter.AcquireAsync]
-    Acquire --> EvalResult{Result.IsSuccess?}
-    EvalResult -- No (Redis Outage) --> FailMode{OnRedisFailure configured?}
-    FailMode -- "Yes: invoke callback" --> InvokeCallback["Invoke OnRedisFailure(context, error, ct)"]
-    InvokeCallback --> Return["Return (callback writes response)"]
-    FailMode -- "No" --> FailClosed{FailClosed?}
-    FailClosed -- true --> Return503[Return HTTP 503 Service Unavailable]
-    FailClosed -- false (Fail-Open) --> PassThrough
-    EvalResult -- Yes --> LeaseCheck{lease.IsAcquired?}
-    LeaseCheck -- false --> RejectHook[Invoke OnRejected Hook & Inject Retry-After]
-    RejectHook --> Return429[Return HTTP 429 Too Many Requests]
-    LeaseCheck -- true --> SetHeaders[Set X-RateLimit-* Headers]
+    KeyGen --> Acquire["IRateLimiter.AcquireAsync()"]
+    Acquire --> EvalResult{"Result.IsSuccess?"}
+    EvalResult -- "No (Redis Outage)" --> FailMode{"OnInfrastructureFailure or OnRedisFailure?"}
+    FailMode -- "Yes: invoke callback" --> InvokeCallback["Invoke Callback(context, error, ct)"]
+    InvokeCallback --> Return["Return or Continue if Diagnostic Only"]
+    FailMode -- "No" --> FailClosed{"FailClosed?"}
+    FailClosed -- "true" --> Return503["Return HTTP 503 Service Unavailable"]
+    FailClosed -- "false (Fail-Open)" --> PassThrough
+    EvalResult -- "Yes" --> LeaseCheck{"lease.IsAcquired?"}
+    LeaseCheck -- "false" --> RejectHook["Invoke OnRejected Hook and Inject Retry-After"]
+    RejectHook --> Return429["Return HTTP 429 Too Many Requests"]
+    LeaseCheck -- "true" --> SetHeaders["Set X-RateLimit-* Headers"]
     SetHeaders --> PassThrough
-    PassThrough --> Resp([HTTP Response Outbound])
+    PassThrough --> Resp["HTTP Response Outbound"]
 ```
 
 ### Partition Key Resolution Hierarchy
 
 ```mermaid
 flowchart TD
-    Start([Evaluate Partition Key]) --> CheckTenant{X-Tenant-Id header present?}
-    CheckTenant -- Yes --> TenantKey[Key = 'tenant:{tenantId}']
-    CheckTenant -- No --> CheckAuth{User.Identity.IsAuthenticated?}
-    CheckAuth -- Yes --> SubKey[Key = 'user:{SubjectId}']
-    CheckAuth -- No --> CheckIP{RemoteIpAddress available?}
-    CheckIP -- Yes --> IPKey[Key = 'ip:{IPAddress}']
-    CheckIP -- No --> AnonKey[Key = 'anonymous']
-    TenantKey --> End([Return Resolved Key])
-    SubKey --> End
+    Start["Evaluate Partition Key"] --> CheckAuth{"User.Identity.IsAuthenticated?"}
+    CheckAuth -- "Yes" --> CheckClaims{"Tenant and User Claims"}
+    CheckClaims -- "Both present" --> BothKey["Key = tenant:{escapedTid}:user:{escapedUid}"]
+    CheckClaims -- "Tenant only" --> TenantKey["Key = tenant:{escapedTid}"]
+    CheckClaims -- "User only" --> UserKey["Key = user:{escapedUid}"]
+    CheckAuth -- "No" --> CheckIP{"RemoteIpAddress available?"}
+    CheckClaims -- "Neither claim" --> CheckIP
+    CheckIP -- "Yes" --> IPKey["Key = ClientIpNormalizer.Normalize(ip)"]
+    CheckIP -- "No" --> AnonKey["Key = anonymous"]
+    BothKey --> End["Return Resolved Key"]
+    TenantKey --> End
+    UserKey --> End
     IPKey --> End
     AnonKey --> End
 ```
@@ -888,28 +897,30 @@ flowchart TD
 ### Resilient Degradation State Machine
 
 ```mermaid
-stateDiagram-v8
-    [*] --> Healthy : Application Startup
-    Healthy --> Degraded : Redis Outage / Timeout
-    Degraded --> Healthy : Redis Connection Restored
+stateDiagram-v2
+    [*] --> Healthy : "Application Startup"
+    Healthy --> Degraded : "Redis Outage or Timeout"
+    Degraded --> Healthy : "Redis Connection Restored"
     state Healthy {
         [*] --> AtomicLuaEvaluation
-        AtomicLuaEvaluation --> QuotaAllowed : Permits Available
-        AtomicLuaEvaluation --> QuotaExceeded : Permits Exhausted -> HTTP 429
+        AtomicLuaEvaluation --> QuotaAllowed : "Permits Available"
+        AtomicLuaEvaluation --> QuotaExceeded : "Permits Exhausted -> HTTP 429"
     }
     state Degraded {
         [*] --> FallbackPosture
-        FallbackPosture --> FailOpen : FailClosed = false -> HTTP 200 (no enforcement)
-        FallbackPosture --> FailClosed : FailClosed = true -> HTTP 503 Service Unavailable
+        FallbackPosture --> FailOpen : "FailClosed = false -> HTTP 200"
+        FallbackPosture --> FailClosed : "FailClosed = true -> HTTP 503"
     }
 ```
 
 ### Core Architectural Invariants
 
-1. **Zero Allocation**: Hot paths avoid reference-type leases and boxing, relying on `readonly record struct RateLimitLease`.
-2. **Fail-Open Resilience**: Operational failures in remote caches must never cause unhandled HTTP 500 crashes on critical user flows.
-3. **Tier Decoupling**: Core Tier 0 abstractions never reference ASP.NET Core or StackExchange.Redis.
-4. **TimeProvider Independence**: Wall-clock calls (`DateTime.UtcNow`) are forbidden; all temporal mechanics flow through `TimeProvider`.
+1. **Preconditions & Guard Bounds**: Partition keys must be non-null (`ArgumentNullException.ThrowIfNull`), `permits >= 1` (`ArgumentOutOfRangeException`), and `RateLimiterOptions` / `RedisRateLimiterOptions` bounds are validated eagerly (`MaxPermits <= 100,000`, `Database` in `[0, 15]`).
+2. **Atomicity & Consistency Boundary**: In-memory algorithms enforce per-partition atomicity under `System.Threading.Lock` (`Int128` arithmetic) or lock-free CAS (`ConcurrencyRateLimiter` + `OneShotDisposer`); distributed Redis limiters (`RedisSlidingWindowRateLimiter`, `RedisTokenBucketRateLimiter`, `RedisDefensiveLockoutStore`) execute single-round-trip Lua scripts (`EVAL` over `ZSET` / `HSET`) guaranteeing atomic prune-count-mutate-TTL transitions on the connected Redis primary (`CompositeRateLimiter` compensates prior stages in reverse order via `IAsyncRollbackableRateLimiter.RollbackAsync`, scoped by `EpochIndex` / `OperationId`).
+3. **Failure Model (`Result<RateLimitLease>` vs. Guard Exceptions)**: Invalid arguments, cancelled `CancellationToken`s, and unregistered endpoint policy names throw explicitly; transient Redis outages (`RedisException`, `TimeoutException`, `SocketException`, `ObjectDisposedException`, `InvalidCastException`) return `Result<RateLimitLease>.Failure(Error)` (`RateLimit.Redis.ConnectionFailed`) without crashing the HTTP pipeline. **Do not** wrap `IRateLimiter.AcquireAsync` in outbound retry/hedging policies, because pipelined Redis Lua scripts may execute on the server after a client timeout and double-charge quotas.
+4. **Temporal Semantics**: All temporal mechanics flow through injected `TimeProvider` (zero raw `DateTime.UtcNow` calls); distributed Redis limiters default to `redis.call('TIME')` on the Redis server when `TimeProvider` is `null` to eliminate multi-pod clock skew, enforce `PEXPIRE >= 1 ms`, and clamp `Retry-After` to `[1, int.MaxValue]` seconds.
+5. **Safety & Liveness (Fail-Open vs. Fail-Closed & Bounded Memory)**: `RateLimitingMiddleware` defaults to **Fail-Open** (`FailClosed = false`) so Redis outages do not cause cascading HTTP 500/503 failures (unless `FailClosed = true` is explicitly selected for strict quota enforcement); `MaxPartitions` (`10,000` default) and isolated `ip:`/`dev:` `MaxTrackedKeys` (`50,000` default) bound memory growth under high-cardinality floods.
+6. **Tier Decoupling**: Core `EricksonLopez.RateLimiting` never references ASP.NET Core or `StackExchange.Redis`, and `RateLimitLease` is a `readonly record struct` (`0 B` lease value allocation).
 
 ---
 
@@ -924,7 +935,7 @@ stateDiagram-v8
 | **Concurrency Control** | Forgetting to release concurrency counters upon request completion or exception. | Utilizing `using (var lease = result.Value)` for deterministic `IDisposable` release. |
 | **Infrastructure Faults** | Crashing the HTTP pipeline with unhandled 500 errors when Redis is down. | Configuring `FailClosed = false` with `OnRedisFailure` alerting and diagnostic headers. |
 | **Time Testing** | Inserting `Task.Delay(1000)` into unit tests to wait for window reset. | Injecting `FakeTimeProvider` and advancing time deterministically via `fakeTime.Advance()`. |
-| **Struct Initialization** | Returning `default(RateLimitLease)` with uninitialized properties. | Using factory methods `RateLimitLease.Create()` or official limiter contracts. |
+| **Struct Initialization** | Returning `default(RateLimitLease)` with uninitialized properties. | Using factory methods `RateLimitLease.Successful(...)`, `RateLimitLease.Rejected(...)`, or official limiter contracts. |
 | **Health Checks** | Applying rate limiting to infrastructure probes and liveness endpoints. | Exempting internal endpoints explicitly via `.DisableRateLimiting()`. |
 
 ---
@@ -939,10 +950,10 @@ stateDiagram-v8
 - **Cause:** StackExchange.Redis configured with `abortConnect=true` or long connection timeouts without Fail-Open enabled.
 - **Solution:** Configure `abortConnect=false,connectTimeout=500` in the Redis configuration string, and ensure `FailClosed = false` (default) is set in `RateLimitingMiddlewareOptions`.
 
-### 2. `OnRedisFailure` Callback Flow Control
-- **Symptom:** After handling `OnRedisFailure`, the HTTP request does not proceed to downstream endpoints.
-- **Cause:** When `OnRedisFailure` is defined, the middleware invokes the callback and completes the response immediately without invoking downstream middleware (`_next`).
-- **Solution:** For standard fail-open pass-through behavior, leave `OnRedisFailure` `null` and set `FailClosed = false`. The middleware will automatically forward the request to `_next` and continue normal execution.
+### 2. `OnInfrastructureFailure` / `OnRedisFailure` Callback Flow Control
+- **Symptom:** After handling `OnInfrastructureFailure` / `OnRedisFailure`, the HTTP request does not proceed to downstream endpoints.
+- **Cause:** Writing a response body or changing `context.Response.StatusCode` (for example to `503`) inside the callback signals that the callback completed the HTTP response itself.
+- **Solution:** For fail-open pass-through with diagnostic headers, keep `FailClosed = false` and only attach headers or log inside the callback without writing to `Response.Body` or setting an error status code; the middleware will automatically forward the request to `_next`.
 
 ### 3. Concurrency Slot Leaks in Custom Pipelines
 - **Symptom:** `ConcurrencyRateLimiter` permanently blocks requests after running for a few hours, claiming 0 permits remaining.
@@ -961,18 +972,21 @@ stateDiagram-v8
 
 ---
 
-## 🌐 Part of the Ecosystem
+## 🌐 Part of the EricksonLopez Ecosystem
 
 `EricksonLopez.RateLimiting` is part of the **EricksonLopez** open-source .NET enterprise library suite:
 
 - 🧱 [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) — Domain Primitives, Specifications, Value Objects, and Domain Events.
 - ⚡ [**EricksonLopez.Result**](https://github.com/ericksonlopezf/dotnet-result) — High-Performance Struct-Based Result Pattern & Telemetry.
+- 🚦 **EricksonLopez.RateLimiting** — Distributed Atomic Redis Lua & Zero-Allocation Rate Limiting.
 - 📄 [**EricksonLopez.Pagination**](https://github.com/ericksonlopezf/dotnet-pagination) — High-Performance Offset, Keyset, and Cursor Pagination.
 - 🔍 [**EricksonLopez.Specification**](https://github.com/ericksonlopezf/dotnet-specification) — Composable AOT-First Specification Pattern.
 - 🔄 [**EricksonLopez.Concurrency**](https://github.com/ericksonlopezf/dotnet-concurrency) — Thread-safe atomic versioning, optimistic locking, and concurrency primitives.
 - 🏢 [**EricksonLopez.MultiTenancy**](https://github.com/ericksonlopezf/dotnet-multitenancy) — Multi-Tenant context resolution, database separation, and PostgreSQL RLS security.
 - 🔒 [**EricksonLopez.Security**](https://github.com/ericksonlopezf/dotnet-security) — Native AOT cryptography, key management, token security, and zero-trust policies.
 - 🛡️ [**EricksonLopez.Resilience**](https://github.com/ericksonlopezf/dotnet-resilience) — Outbound fault tolerance, Polly v8 pipelines, and circuit breakers.
+
+Explore the complete ecosystem at [https://ericksonlopez.dev](https://ericksonlopez.dev).
 
 ---
 
@@ -982,8 +996,8 @@ Contributions are welcome! Please follow these steps to build, test, and contrib
 
 ### Prerequisites
 
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), and [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- Visual Studio 2022 (v17.12+) or JetBrains Rider (2024.3+)
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`10.0.100` pinned via `global.json`)
+- PowerShell 5.1+ / PowerShell 7+ (`pwsh`)
 - Git
 
 ### Local Development Workflow
@@ -999,7 +1013,7 @@ dotnet restore EricksonLopez.RateLimiting.slnx
 # 3. Build solution with warnings-as-errors enforcement
 dotnet build EricksonLopez.RateLimiting.slnx --configuration Release
 
-# 4. Execute all test suites across .NET 8, 9, and 10
+# 4. Execute all test suites on .NET 10 LTS (net10.0)
 dotnet test EricksonLopez.RateLimiting.slnx --configuration Release
 
 # 5. Run architecture and compliance verification

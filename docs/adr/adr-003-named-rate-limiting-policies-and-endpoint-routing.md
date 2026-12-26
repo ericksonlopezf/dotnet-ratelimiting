@@ -13,7 +13,7 @@ In realistic enterprise microservice architectures, a single global rate limit a
 - High-volume data ingestion or export endpoints (token bucket bursts, e.g. 500 tokens).
 - Health check and internal webhook endpoints (completely exempt from throttling).
 
-We required a named policy architecture that preserves our core invariants: Native AOT compatibility, zero-allocation leases, and seamless endpoint routing for both Minimal APIs and Controllers.
+We required a named policy architecture that preserves our core invariants: Native AOT compatibility, zero-allocation leases, and uniform endpoint routing for both Minimal APIs and Controllers.
 
 ## Decision
 We implement a typed, thread-safe Named Policies and Endpoint Routing subsystem in `EricksonLopez.RateLimiting` and `EricksonLopez.RateLimiting.AspNetCore`.

@@ -180,7 +180,7 @@ public sealed class RateLimitingMiddlewareTests
 
         context.Response.Body.Seek(0, SeekOrigin.Begin);
         var body = new StreamReader(context.Response.Body).ReadToEnd();
-        body.Should().Be("{\"code\":\"Redis.Down\",\"error\":\"Redis unavailable\"}");
+        body.Should().Be("{\"code\":\"Redis.Down\",\"error\":\"Service temporarily unavailable.\"}");
     }
 
     [Fact]

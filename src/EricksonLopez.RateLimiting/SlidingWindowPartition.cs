@@ -1,84 +1,144 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Threading;
 
 namespace EricksonLopez.RateLimiting;
 
 internal sealed class SlidingWindowPartition
 {
     private readonly int[] _segments;
-    private readonly TimeSpan _segmentInterval;
+    private readonly long _windowTicks;
     private readonly int _permitLimit;
+    private int _currentUsage;
     private long _lastSegmentIndex;
-    private readonly object _lock = new();
+    private bool _retired;
+    private readonly Lock _lock = new();
 
     public SlidingWindowPartition(int permitLimit, TimeSpan window, int segmentsPerWindow, DateTimeOffset startTime)
     {
         _permitLimit = permitLimit;
-        _segments = new int[Math.Max(1, segmentsPerWindow)];
-        var intervalTicks = Math.Max(1, window.Ticks / _segments.Length);
-        _segmentInterval = TimeSpan.FromTicks(intervalTicks);
-        _lastSegmentIndex = startTime.UtcTicks / _segmentInterval.Ticks;
+        _windowTicks = Math.Max(1L, window.Ticks);
+        _segments = new int[(int)Math.Min(segmentsPerWindow, _windowTicks)];
+        _lastSegmentIndex = GetSegmentIndex(startTime.UtcTicks);
     }
 
-    public RateLimitLease TryAcquire(int permits, DateTimeOffset now)
+    public RateLimitLease TryAcquire(int permits, DateTimeOffset now) =>
+        TryAcquireWithEpoch(permits, now).Lease;
+
+    public (RateLimitLease Lease, long SegmentIndex) TryAcquireWithEpoch(int permits, DateTimeOffset now)
     {
         lock (_lock)
         {
-            var rawSegmentIndex = now.UtcTicks / _segmentInterval.Ticks;
-            // Enforce monotonic time: never allow clock skew or backward jumps to move segment index backward
+            if (_retired)
+            {
+                return (default, 0L);
+            }
+
+            var rawSegmentIndex = GetSegmentIndex(now.UtcTicks);
             var currentSegmentIndex = Math.Max(_lastSegmentIndex, rawSegmentIndex);
             var segmentsToAdvance = currentSegmentIndex - _lastSegmentIndex;
 
-            var clearCount = (int)Math.Min(Math.Max(0, segmentsToAdvance), _segments.Length);
-            for (var i = 1; i <= clearCount; i++)
+            if (segmentsToAdvance >= _segments.Length)
             {
-                var indexToClear = (int)(((_lastSegmentIndex + i) % _segments.Length + _segments.Length) % _segments.Length);
-                _segments[indexToClear] = 0;
+                Array.Clear(_segments);
+                _currentUsage = 0;
             }
+            else
+            {
+                var clearCount = (int)segmentsToAdvance;
+                for (var i = 1; i <= clearCount; i++)
+                {
+                    var indexToClear = RingIndex(_lastSegmentIndex + i);
+                    _currentUsage -= _segments[indexToClear];
+                    _segments[indexToClear] = 0;
+                }
+            }
+
             _lastSegmentIndex = currentSegmentIndex;
 
-            var currentUsage = 0;
-            for (var i = 0; i < _segments.Length; i++)
-            {
-                currentUsage += _segments[i];
-            }
+            var windowEndTicks = GetSegmentEndTicks(_lastSegmentIndex);
+            var windowEnd = new DateTimeOffset(windowEndTicks, TimeSpan.Zero);
 
-            var windowEndTicks = (_lastSegmentIndex + 1) * _segmentInterval.Ticks;
-            var windowEnd = new DateTimeOffset(Math.Max(now.UtcTicks, windowEndTicks), TimeSpan.Zero);
-
-            if (permits <= _permitLimit && currentUsage <= _permitLimit - permits)
+            if (permits <= _permitLimit && _currentUsage <= _permitLimit - permits)
             {
-                var activeIndex = (int)(((currentSegmentIndex % _segments.Length) + _segments.Length) % _segments.Length);
+                var activeIndex = RingIndex(currentSegmentIndex);
                 _segments[activeIndex] += permits;
-                var remaining = _permitLimit - (currentUsage + permits);
-                return RateLimitLease.Successful(remaining, windowEnd, null, _permitLimit);
+                _currentUsage += permits;
+                var remaining = _permitLimit - _currentUsage;
+                return (RateLimitLease.Successful(remaining, windowEnd, null, _permitLimit), currentSegmentIndex);
             }
 
-            // Compute exact Retry-After by finding when enough permits roll out of the sliding window
-            long earliestSufficientExpiryTicks = (_lastSegmentIndex + _segments.Length) * _segmentInterval.Ticks;
+            var earliestSufficientExpiryTicks = GetSegmentEndTicks(_lastSegmentIndex + _segments.Length - 1);
 
             if (permits <= _permitLimit)
             {
-                var neededPermits = permits - (_permitLimit - currentUsage);
+                var neededPermits = permits - (_permitLimit - _currentUsage);
                 var freed = 0;
                 for (var offset = 0; offset < _segments.Length; offset++)
                 {
                     var segIdx = currentSegmentIndex - _segments.Length + 1 + offset;
-                    var arrayIdx = (int)(((segIdx % _segments.Length) + _segments.Length) % _segments.Length);
+                    var arrayIdx = RingIndex(segIdx);
                     freed += _segments[arrayIdx];
                     if (freed >= neededPermits)
                     {
-                        earliestSufficientExpiryTicks = (segIdx + _segments.Length) * _segmentInterval.Ticks;
+                        earliestSufficientExpiryTicks = GetSegmentEndTicks(segIdx + _segments.Length - 1);
                         break;
                     }
                 }
             }
 
-            var retryAfterTicks = Math.Max(1, earliestSufficientExpiryTicks - now.UtcTicks);
-
+            var available = Math.Max(0, _permitLimit - _currentUsage);
+            var retryAfterTicks = Math.Max(1L, earliestSufficientExpiryTicks - now.UtcTicks);
             var retryAfter = TimeSpan.FromTicks(retryAfterTicks);
             var resetTime = new DateTimeOffset(earliestSufficientExpiryTicks, TimeSpan.Zero);
-            return RateLimitLease.Rejected(retryAfter, resetTime, _permitLimit);
+            return (RateLimitLease.Rejected(retryAfter, resetTime, _permitLimit, available), currentSegmentIndex);
+        }
+    }
+
+    public void Refund(int permits)
+    {
+        lock (_lock)
+        {
+            if (!_retired)
+            {
+                var activeIndex = RingIndex(_lastSegmentIndex);
+                var refunded = Math.Min(_segments[activeIndex], permits);
+                _segments[activeIndex] -= refunded;
+                _currentUsage = Math.Max(0, _currentUsage - refunded);
+            }
+        }
+    }
+
+    public void Refund(int permits, long acquiredSegmentIndex)
+    {
+        lock (_lock)
+        {
+            if (_retired)
+            {
+                return;
+            }
+
+            var age = _lastSegmentIndex - acquiredSegmentIndex;
+            if (age >= 0 && age < _segments.Length)
+            {
+                var targetIndex = RingIndex(acquiredSegmentIndex);
+                var refunded = Math.Min(_segments[targetIndex], permits);
+                _segments[targetIndex] -= refunded;
+                _currentUsage = Math.Max(0, _currentUsage - refunded);
+            }
+        }
+    }
+
+    public bool TryRetireIfIdle(DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            if (IsIdle(now))
+            {
+                _retired = true;
+            }
+
+            return _retired;
         }
     }
 
@@ -86,8 +146,21 @@ internal sealed class SlidingWindowPartition
     {
         lock (_lock)
         {
-            var currentSegmentIndex = Math.Max(0, now.UtcTicks / _segmentInterval.Ticks);
+            var currentSegmentIndex = GetSegmentIndex(now.UtcTicks);
             return (currentSegmentIndex - _lastSegmentIndex) > _segments.Length;
         }
     }
+
+    private long GetSegmentIndex(long utcTicks) =>
+        (long)(((Int128)Math.Max(0L, utcTicks) * _segments.Length) / _windowTicks);
+
+    private long GetSegmentEndTicks(long segmentIndex)
+    {
+        var numerator = ((Int128)(segmentIndex + 1) * _windowTicks) + (_segments.Length - 1);
+        var ceilingTicks = numerator / _segments.Length;
+        return (long)Int128.Clamp(ceilingTicks, 0, DateTimeOffset.MaxValue.UtcTicks);
+    }
+
+    private int RingIndex(long segmentIndex) =>
+        (int)(((segmentIndex % _segments.Length) + _segments.Length) % _segments.Length);
 }

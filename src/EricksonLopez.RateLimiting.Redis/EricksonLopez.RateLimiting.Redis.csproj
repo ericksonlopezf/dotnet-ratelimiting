@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>EricksonLopez.RateLimiting.Redis</AssemblyName>
     <RootNamespace>EricksonLopez.RateLimiting.Redis</RootNamespace>
     <PackageId>EricksonLopez.RateLimiting.Redis</PackageId>
     <Description>Distributed Redis-backed rate limiters for EricksonLopez.RateLimiting. Implements Sliding Window (atomic Lua script over Redis ZSET) and Token Bucket (atomic Lua script over Redis Hash) distributed algorithms for consistent rate limiting behavior across multiple horizontally-scaled application instances. 100% Native AOT compatible.</Description>
-    <PackageTags>$(CommonPackageTags);redis;stackexchange-redis;distributed;lua;sliding-window;token-bucket;multi-tenant;fail-open</PackageTags>
+    <PackageTags>$(CommonPackageTags);redis;stackexchange-redis;distributed;lua-scripting;sliding-window;token-bucket;multitenancy;fail-open</PackageTags>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 

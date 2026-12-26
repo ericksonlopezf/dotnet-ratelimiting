@@ -1,50 +1,95 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Threading;
 
 namespace EricksonLopez.RateLimiting;
 
 internal sealed class TokenBucketPartition
 {
-    private readonly double _capacity;
-    private readonly double _refillRatePerSecond;
-    private double _currentTokens;
-    private DateTimeOffset _lastRefillTime;
-    private readonly object _lock = new();
+    private readonly int _capacity;
+    private readonly long _windowTicks;
+    private readonly Int128 _maxSubTokens;
+    private Int128 _subTokens;
+    private long _lastRefillTicks;
+    private bool _retired;
+    private readonly Lock _lock = new();
 
     public TokenBucketPartition(int capacity, TimeSpan window, DateTimeOffset startTime)
     {
         _capacity = capacity;
-        _currentTokens = capacity;
-        _refillRatePerSecond = capacity / window.TotalSeconds;
-        _lastRefillTime = startTime;
+        _windowTicks = Math.Max(1L, window.Ticks);
+        _maxSubTokens = (Int128)_capacity * _windowTicks;
+        _subTokens = _maxSubTokens;
+        _lastRefillTicks = startTime.UtcTicks;
     }
 
-    public RateLimitLease TryAcquire(int permits, DateTimeOffset now)
+    public RateLimitLease TryAcquire(int permits, DateTimeOffset now) =>
+        TryAcquireWithEpoch(permits, now).Lease;
+
+    public (RateLimitLease Lease, long EpochTicks) TryAcquireWithEpoch(int permits, DateTimeOffset now)
     {
         lock (_lock)
         {
-            var elapsedSeconds = (now - _lastRefillTime).TotalSeconds;
-            if (elapsedSeconds > 0)
+            if (_retired)
             {
-                _currentTokens = Math.Min(_capacity, _currentTokens + (elapsedSeconds * _refillRatePerSecond));
-                _lastRefillTime = now;
+                return (default, 0L);
             }
 
-            if (_currentTokens >= permits)
+            var elapsedTicks = now.UtcTicks - _lastRefillTicks;
+            if (elapsedTicks > 0)
             {
-                _currentTokens -= permits;
-                var missingToCapacity = Math.Max(0.0, _capacity - _currentTokens);
-                var secondsToFull = missingToCapacity / _refillRatePerSecond;
-                var resetTime = now.AddSeconds(secondsToFull);
-                return RateLimitLease.Successful((int)_currentTokens, resetTime, null, (int)_capacity);
+                var generated = (Int128)elapsedTicks * _capacity;
+                _subTokens = generated >= (_maxSubTokens - _subTokens)
+                    ? _maxSubTokens
+                    : _subTokens + generated;
+                _lastRefillTicks = now.UtcTicks;
             }
 
-            var missingTokens = permits > _capacity ? _capacity : (permits - _currentTokens);
-            var rawSecondsToWait = missingTokens / _refillRatePerSecond;
-            var secondsToWait = Math.Min(86400.0, rawSecondsToWait);
+            var costSub = (Int128)permits * _windowTicks;
+            if (permits <= _capacity && costSub <= _subTokens)
+            {
+                _subTokens -= costSub;
+                var remaining = (int)(_subTokens / _windowTicks);
+                var missingSub = _maxSubTokens - _subTokens;
+                var ticksToFull = (long)Int128.Clamp((missingSub + _capacity - 1) / _capacity, 0, DateTimeOffset.MaxValue.UtcTicks);
+                var resetTime = DateTimeMath.AddTicksSaturating(now, ticksToFull);
+                return (RateLimitLease.Successful(remaining, resetTime, null, _capacity), _lastRefillTicks);
+            }
 
-            var retryAfter = TimeSpan.FromSeconds(Math.Max(0.001, secondsToWait));
-            return RateLimitLease.Rejected(retryAfter, now.Add(retryAfter), (int)_capacity);
+            var available = (int)(_subTokens / _windowTicks);
+            var deficitSub = permits > _capacity ? _maxSubTokens : (costSub - _subTokens);
+            var rawWaitTicks = (deficitSub + _capacity - 1) / _capacity;
+            var waitTicks = (long)Int128.Clamp(rawWaitTicks, TimeSpan.TicksPerMillisecond, TimeSpan.MaxValue.Ticks);
+            var retryAfter = TimeSpan.FromTicks(waitTicks);
+            var rejectReset = DateTimeMath.AddTicksSaturating(now, waitTicks);
+            return (RateLimitLease.Rejected(retryAfter, rejectReset, _capacity, available), _lastRefillTicks);
+        }
+    }
+
+    public void Refund(int permits)
+    {
+        lock (_lock)
+        {
+            if (!_retired)
+            {
+                var refundSub = (Int128)permits * _windowTicks;
+                _subTokens = refundSub >= (_maxSubTokens - _subTokens)
+                    ? _maxSubTokens
+                    : _subTokens + refundSub;
+            }
+        }
+    }
+
+    public bool TryRetireIfIdle(DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            if (IsIdle(now))
+            {
+                _retired = true;
+            }
+
+            return _retired;
         }
     }
 
@@ -52,9 +97,9 @@ internal sealed class TokenBucketPartition
     {
         lock (_lock)
         {
-            var elapsedSeconds = Math.Max(0.0, (now - _lastRefillTime).TotalSeconds);
-            var simulatedTokens = Math.Min(_capacity, _currentTokens + (elapsedSeconds * _refillRatePerSecond));
-            return simulatedTokens >= _capacity;
+            var elapsedTicks = Math.Max(0L, now.UtcTicks - _lastRefillTicks);
+            var generated = (Int128)elapsedTicks * _capacity;
+            return generated >= (_maxSubTokens - _subTokens);
         }
     }
 }

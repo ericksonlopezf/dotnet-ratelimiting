@@ -14,7 +14,8 @@ public sealed class ConcurrencyRateLimiterOptions
     /// <summary>
     /// Gets or sets the maximum number of concurrent operations permitted.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1</exception>
+    /// <value>A positive integer permit limit. The default value is <c>10</c>.</value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1.</exception>
     public int PermitLimit
     {
         get => _permitLimit;
@@ -28,7 +29,8 @@ public sealed class ConcurrencyRateLimiterOptions
     /// <summary>
     /// Gets or sets the maximum number of partition keys retained concurrently before eviction of idle partitions.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1</exception>
+    /// <value>A positive integer partition capacity. The default value is <c>10,000</c>.</value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1.</exception>
     public int MaxPartitions
     {
         get => _maxPartitions;

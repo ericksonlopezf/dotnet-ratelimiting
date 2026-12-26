@@ -24,7 +24,7 @@ namespace EricksonLopez.RateLimiting;
 public static class RateLimitingErrorCodes
 {
     /// <summary>
-    /// Defines the error code emitted when a distributed cache operation fails due to a connection error, timeout, or network partition.
+    /// Specifies the error code emitted when a distributed cache operation fails due to a connection error, timeout, or network partition.
     /// </summary>
     public const string ConnectionFailedCode = "RateLimit.Redis.ConnectionFailed";
 }

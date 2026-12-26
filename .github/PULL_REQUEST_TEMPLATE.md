@@ -18,7 +18,7 @@
 ## Quality Gates Checklist
 - [ ] Architecture compliance verified (`pwsh ./scripts/verify-compliance.ps1` passes)
 - [ ] Code formatted and verified (`dotnet format --verify-no-changes`)
-- [ ] Unit and adversarial tests pass on all frameworks (`net8.0`, `net9.0`, `net10.0`)
+- [ ] Unit and adversarial tests pass on `.NET 10 LTS` (`net10.0`)
 - [ ] Zero-allocation contract verified on hot paths (0 B allocated for struct leases)
 - [ ] Benchmark regression gate verified (latency regression $\le 5.0\%$ vs `baseline.json`)
 - [ ] Stryker.NET mutation testing evaluated (meets $\ge 95\%$ break threshold)

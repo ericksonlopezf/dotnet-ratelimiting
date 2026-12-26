@@ -2,14 +2,13 @@
   "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-net/master/src/Stryker.Core/Stryker.Core/stryker-config.schema.json",
   "stryker-config": {
     "project": "EricksonLopez.RateLimiting.Redis.csproj",
-    "test-projects": [
-      "tests/EricksonLopez.RateLimiting.Redis.Tests/EricksonLopez.RateLimiting.Redis.Tests.csproj"
-    ],
+    "test-case-filter": "Category!=Integration",
     "reporters": [
       "ClearText",
       "Html",
       "Json"
     ],
+    "target-framework": "net10.0",
     "concurrency": 2,
     "thresholds": {
       "high": 100,
@@ -23,8 +22,6 @@
     ],
     "ignore-methods": [
       "*ConfigureAwait*",
-      "*Record*",
-      "*RecordRequest*",
       "*AcquireSucceeded*",
       "*AcquireRejected*",
       "*AcquireFailed*",
