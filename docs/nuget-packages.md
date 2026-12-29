@@ -40,23 +40,23 @@ All external dependency versions are centrally governed in [`Directory.Packages.
 
 | Dependency Package | Centrally Pinned Version | Consuming Projects | Purpose |
 |---|:---:|---|---|
-| `Microsoft.SourceLink.GitHub` | `10.0.401` | Global (`Directory.Build.props`) | Git commit SourceLink embedding |
+| `Microsoft.SourceLink.GitHub` | `10.0.405` | Global (`Directory.Build.props`) | Git commit SourceLink embedding |
 | `EricksonLopez.Result` | `4.0.0` | Core, Redis | Railway-oriented error handling |
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | `10.0.12` | Core, Redis | DI service registration abstractions |
-| `Microsoft.Extensions.DependencyInjection` | `10.0.12` | Tests, Samples | DI container implementation |
-| `Microsoft.Extensions.Logging.Abstractions` | `10.0.12` | Core, Redis | High-performance logging interfaces |
-| `Microsoft.Extensions.Logging` | `10.0.12` | Samples | Logging implementation |
-| `Microsoft.Extensions.Options` | `10.0.12` | Core, Redis | Strongly typed options pattern |
-| `Microsoft.Extensions.TimeProvider.Testing` | `10.10.0` | Tests | `FakeTimeProvider` testability |
-| `StackExchange.Redis` | `3.3.1` | Redis | Distributed Redis Lua script execution |
-| `System.Threading.RateLimiting` | `10.0.12` | Benchmarks | BCL baseline comparison |
-| `Microsoft.NET.Test.Sdk` | `18.10.1` | Tests | Test runner host |
-| `Testcontainers.Redis` | `4.15.0` | Tests | Live Docker Redis integration tests |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | `10.0.16` | Core, Redis | DI service registration abstractions |
+| `Microsoft.Extensions.DependencyInjection` | `10.0.16` | Tests, Samples | DI container implementation |
+| `Microsoft.Extensions.Logging.Abstractions` | `10.0.16` | Core, Redis | High-performance logging interfaces |
+| `Microsoft.Extensions.Logging` | `10.0.16` | Samples | Logging implementation |
+| `Microsoft.Extensions.Options` | `10.0.16` | Core, Redis | Strongly typed options pattern |
+| `Microsoft.Extensions.TimeProvider.Testing` | `10.11.1` | Tests | `FakeTimeProvider` testability |
+| `StackExchange.Redis` | `3.6.0` | Redis | Distributed Redis Lua script execution |
+| `System.Threading.RateLimiting` | `10.0.16` | Benchmarks | BCL baseline comparison |
+| `Microsoft.NET.Test.Sdk` | `18.13.0` | Tests | Test runner host |
+| `Testcontainers.Redis` | `4.17.0` | Tests | Live Docker Redis integration tests |
 | `xunit` | `2.9.3` | Tests | Unit & adversarial testing framework |
-| `xunit.runner.visualstudio` | `4.0.0` | Tests | Test runner adapter |
+| `xunit.runner.visualstudio` | `4.0.2` | Tests | Test runner adapter |
 | `AwesomeAssertions` | `9.6.0` | Tests | Fluent assertions library |
 | `NSubstitute` | `6.2.0` | Tests | Mocking framework |
-| `coverlet.collector` | `10.0.1` | Tests | Cross-platform code coverage collection |
+| `coverlet.collector` | `10.1.1` | Tests | Cross-platform code coverage collection |
 | `BenchmarkDotNet` | `0.15.8` | Benchmarks | Memory and latency micro-benchmarking |
 
 ---

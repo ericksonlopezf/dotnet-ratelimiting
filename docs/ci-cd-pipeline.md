@@ -81,7 +81,7 @@ The repository maintains seven dedicated GitHub Actions workflows, automated Dep
   5. **Restore Dependencies:** Central Package Management restore (`dotnet restore EricksonLopez.RateLimiting.slnx`).
   6. **Build Solution:** Release configuration with strict diagnostics (`TreatWarningsAsErrors=true`, `WarningLevel=5`).
   7. **Execute Test Suites:** Runs all tests on `net10.0` with Coverlet code coverage (`--collect:"XPlat Code Coverage"`).
-  8. **Upload Coverage:** Transmits coverage reports to Codecov (`codecov/codecov-action@v5.5.5`, `secrets.CODECOV_TOKEN`) targeting `ericksonlopezf/dotnet-ratelimiting` and runs SonarCloud analysis (`ericksonlopezf_dotnet-ratelimiting`, `secrets.SONAR_TOKEN`).
+  8. **Upload Coverage:** Transmits coverage reports to Codecov (`codecov/codecov-action@v7.1.1`, `secrets.CODECOV_TOKEN`) targeting `ericksonlopezf/dotnet-ratelimiting` and runs SonarCloud analysis (`ericksonlopezf_dotnet-ratelimiting`, `secrets.SONAR_TOKEN`).
   9. **Validate NuGet Packaging:** Builds `.nupkg` and `.snupkg` packages into `artifacts/`.
   10. **Package Archive Integrity Verification:** A dedicated PowerShell step unzips all 3 generated `.nupkg` packages in a sandbox directory and asserts the physical presence of `README.md` and `icon.png` inside every package.
 
@@ -106,16 +106,14 @@ The repository maintains seven dedicated GitHub Actions workflows, automated Dep
 * **Triggers:**
   * `pull_request` targeting `main` or `develop` affecting `src/**` or `benchmarks/**`
   * `workflow_dispatch` with configurable `threshold` input (default: 5%)
-* **Secrets Consumed:** `SNK_KEY` (to sign assemblies before benchmarking)
 * **Execution Steps:**
   1. Checks out repository and sets up the .NET 10.0.x SDK.
-  2. Restores strong-name key `EricksonLopez.snk` from `secrets.SNK_KEY` if configured.
-  3. Builds solution in Release mode.
-  4. Runs BenchmarkDotNet against `benchmarks/EricksonLopez.RateLimiting.Benchmarks` targeting `net10.0` with `--job short --exporters json --memory`.
-  5. Evaluates `./scripts/verify-benchmark-gate.ps1`:
+  2. Restores dependencies and builds the solution in Release mode.
+  3. Runs BenchmarkDotNet against `benchmarks/EricksonLopez.RateLimiting.Benchmarks` targeting `net10.0` with `--job short --exporters json --memory`.
+  4. Evaluates `./scripts/verify-benchmark-gate.ps1`:
      * **Heap Allocation Invariant:** Asserts 0 B allocated on all benchmarks matching `ZeroAllocPattern` in `benchmarks/results/baseline.json` (`^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*|.*_TryAcquire$|.*_ZeroAllocation$)`).
      * **Latency Regression Threshold:** Asserts mean latency does not regress $> 5.0\%$ compared to `benchmarks/results/baseline.json`.
-  6. Uploads PR benchmark results as workflow artifact (retained 30 days).
+  5. Uploads PR benchmark results as workflow artifact (retained 30 days).
 
 ### 2.4. Mutation Testing (`mutation-testing.yml`)
 
@@ -142,15 +140,14 @@ The repository maintains seven dedicated GitHub Actions workflows, automated Dep
   * `push` with tags matching `v*.*.*`
   * `workflow_dispatch` with optional version input
 * **Secrets Consumed:**
-  * `SNK_KEY`: Base64-encoded strong naming private key (`PublicSign=false` for release signing).
   * `CODECOV_TOKEN`: Optional upload token for publish-gate coverage.
 * **Three-Stage Release Pipeline:**
-  1. **Job 1 (`mutation-gate-check`):** Executes `scripts/verify-mutation-gate.js` using `actions/github-script@v7.1.0`. Inspects recent commits on `main` for fresh Stryker mutation status. Verifies:
+  1. **Job 1 (`mutation-gate-check`):** Executes `scripts/verify-mutation-gate.js` using `actions/github-script@v9.0.0`. Inspects recent commits on `main` for fresh Stryker mutation status. Verifies:
      * Report age does not exceed 7 days (`MAX_REPORT_AGE_DAYS = 7`).
      * Zero production code drift in `src/` between the evaluated commit and target tag commit.
      * Previous mutation score satisfied the break threshold ($\ge 95\%$).
   2. **Job 2 (`stryker-gate`):** If no valid report exists or code drift is detected, conditionally invokes `mutation-testing.yml` before publishing is allowed.
-  3. **Job 3 (`publish`):** Restores `EricksonLopez.snk`, builds Release packages, runs tests, packs `.nupkg` and `.snupkg`, generates Sigstore build provenance attestations (`actions/attest-build-provenance@v2.4.0`), authenticates to NuGet.org via **NuGet Trusted Publishing (OIDC)** (`NuGet/login@v1.2.0` — no static NuGet API keys), pushes with `--skip-duplicate`, and creates a GitHub Release on tags (`softprops/action-gh-release@v2.6.2`).
+  3. **Job 3 (`publish`):** Builds Release packages signed with the committed `EricksonLopez.snk` (`PublicSign=false`, `PublicKeyToken=f3a287785b2818a1`), runs tests, packs `.nupkg` and `.snupkg`, generates Sigstore build provenance attestations (`actions/attest-build-provenance@v4.2.2`), authenticates to NuGet.org via **NuGet Trusted Publishing (OIDC)** (`NuGet/login@v1.2.0` — no static NuGet API keys), pushes with `--skip-duplicate`, and creates a GitHub Release on tags (`softprops/action-gh-release@v3.1.0`).
 
 ### 2.6. Release Please (`release-please.yml`)
 
@@ -203,16 +200,14 @@ Build settings are centrally declared in [`Directory.Build.props`](../Directory.
 
 ### Assembly Strong-Name Signing
 
-Assemblies are strongly signed using `EricksonLopez.snk`:
-- Declared in `Directory.Build.props` (using `PublicSign` on Release when `SNK_KEY` is absent, full signing in CI when `SNK_KEY` is restored, and disabled under `STRYKER_MUTATION_RUN=true`):
+Assemblies are strongly signed using Standard 2A with the committed 596-byte RSA keypair `EricksonLopez.snk` (`PublicKeyToken=f3a287785b2818a1`):
+- Declared in `Directory.Build.props` (`<SignAssembly>true</SignAssembly>`, `<PublicSign>false</PublicSign>`, and disabled under `STRYKER_MUTATION_RUN=true` / `StrykerMutationRun=true`):
   ```xml
-  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' == 'true'">false</SignAssembly>
-  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' != 'true' and Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk') and '$(Configuration)' != 'Debug'">true</SignAssembly>
-  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' != 'true' and '$(Configuration)' == 'Debug' and '$(SNK_KEY)' == ''">false</SignAssembly>
+  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' == 'true' or '$(StrykerMutationRun)' == 'true'">false</SignAssembly>
+  <SignAssembly Condition="'$(STRYKER_MUTATION_RUN)' != 'true' and '$(StrykerMutationRun)' != 'true' and Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk')">true</SignAssembly>
+  <PublicSign>false</PublicSign>
   <AssemblyOriginatorKeyFile Condition="'$(SignAssembly)' == 'true' and Exists('$(MSBuildThisFileDirectory)EricksonLopez.snk')">$(MSBuildThisFileDirectory)EricksonLopez.snk</AssemblyOriginatorKeyFile>
-  <PublicSign Condition="'$(STRYKER_MUTATION_RUN)' == 'true'">false</PublicSign>
-  <PublicSign Condition="'$(SignAssembly)' == 'true' and '$(PublicSign)' == '' and '$(SNK_KEY)' == ''">true</PublicSign>
-  <PublicSign Condition="'$(SignAssembly)' != 'true'">false</PublicSign>
+  <AssemblyOriginatorKeyFile Condition="'$(SignAssembly)' != 'true'"></AssemblyOriginatorKeyFile>
   <PublicKey Condition="'$(SignAssembly)' == 'true'">0024000004800000940000000602000000240000525341310004000001000100655c867cb6d2e3a8d53e10d858994a49ea6b428de6e1e2eec19c71f0409345a7bf1649e9208282982347d90153f237f1aef003468e4a913598faa0b96815de53ede401790587fef88c7869884cdbf4372e74a44facf7dd6995e9b832285f8c548f531e1886d6712632139b617cd4f13988021b7cc32b5c3af18f52e19ae2a6cc</PublicKey>
   ```
 - The public key is propagated automatically to `InternalsVisibleTo` declarations without manual string repetition.
@@ -227,7 +222,7 @@ Assemblies are strongly signed using `EricksonLopez.snk`:
 ├──────────────────────┬──────────────────────┬──────────────────────────┤
 │ Gate                 │ Tool / Mechanism     │ Enforcement Target       │
 ├──────────────────────┼──────────────────────┼──────────────────────────┤
-│ Unit & Adversarial   │ xUnit, AwesomeAssert │ 100% Pass (777 test runs)│
+│ Unit & Adversarial   │ xUnit, AwesomeAssert │ 507 AST / 629 cases + AOT│
 │ Code Coverage        │ Coverlet & Codecov   │ >= 95% Line & Branch     │
 │ Native AOT Executable│ dotnet publish AOT   │ 0 Trim Warnings, Exit 0  │
 │ Mutation Testing     │ Stryker.NET          │ Break: 95%, High: 100%   │

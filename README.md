@@ -482,30 +482,27 @@ app.MapGet("/api/secure", () => Results.Ok()).RequireRateLimiting("authenticated
 
 ### Use Case 2: Multi-Tenant SaaS Isolation & Hierarchical Partitioning
 
-A multi-tenant cloud application where a single enterprise tenant triggers automated batch exports. Using `PartitionKeyResolver` with tenant-aware hierarchical keys (`tenant:{tenantId}`), the offending tenant's requests receive HTTP 429 without starving concurrent tenants sharing the same infrastructure.
+A multi-tenant cloud application where a single enterprise tenant triggers automated batch exports. Under the default `PartitionKeyCompatibilityMode.V2AuthenticatedClaimsAndNormalizedIp` strategy, `RateLimitingMiddlewareOptions.ResolveDefaultPartitionKey` isolates authenticated traffic via `TenantClaimTypes` (`["tenant_id", "tid", "company_id"]`) and `UserClaimTypes` (`["sub", ClaimTypes.NameIdentifier, "uid"]`) with `%` / `:` escaping before falling back to `ClientIpNormalizer`:
 
 ```csharp
 builder.Services.AddHttpRateLimiting(options =>
 {
-    options.PartitionKeyResolver = context =>
+    // Built-in default (V2AuthenticatedClaimsAndNormalizedIp) inspects:
+    //   1. TenantClaimTypes: "tenant_id", "tid", "company_id"
+    //   2. UserClaimTypes:   "sub", ClaimTypes.NameIdentifier, "uid"
+    //   3. Fallback:         ClientIpNormalizer.Normalize(RemoteIpAddress, "anonymous")
+    options.TenantClaimTypes = ["tenant_id", "tid", "company_id"];
+    options.UserClaimTypes = ["sub", System.Security.Claims.ClaimTypes.NameIdentifier, "uid"];
+
+    // Optional override: only read a gateway-injected header when a trusted edge proxy strips client-supplied headers
+    options.PolicyPartitionKeyResolvers["gateway-tenant"] = context =>
     {
-        // 1. Organization / Tenant header (ONLY when sanitized/injected by a trusted API Gateway)
         if (context.Request.Headers.TryGetValue("X-Tenant-Id", out var tenant) && !string.IsNullOrWhiteSpace(tenant))
         {
             return $"tenant:{tenant}";
         }
 
-        // 2. Authenticated user Subject ID (cryptographically verified JWT claim)
-        var sub = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-               ?? context.User.FindFirst("sub")?.Value;
-        if (!string.IsNullOrWhiteSpace(sub))
-        {
-            return $"user:{sub}";
-        }
-
-        // 3. Fallback to socket RemoteIpAddress (never read raw X-Forwarded-For directly;
-        //    configure UseForwardedHeaders with explicit KnownProxies/KnownNetworks first)
-        return $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
+        return options.ResolveDefaultPartitionKey(context);
     };
 });
 ```
@@ -962,8 +959,8 @@ stateDiagram-v2
 
 ### 4. NAT Gateway / Proxy Collisions
 - **Symptom:** Multiple independent corporate users report receiving unexpected HTTP 429 Too Many Requests errors simultaneously.
-- **Cause:** Partitioning by client IP address alone (`context.Connection.RemoteIpAddress`) clusters all users behind a shared NAT proxy or VPN under a single key.
-- **Solution:** Adopt hierarchical partitioning evaluating authenticated `ClaimTypes.NameIdentifier` or `X-Tenant-Id` before falling back to IP.
+- **Cause:** Partitioning by client IP address alone (`PartitionKeyCompatibilityMode.V1LegacyRemoteIpOnly` or `context.Connection.RemoteIpAddress`) clusters all users behind a shared NAT proxy or VPN under a single key.
+- **Solution:** Keep the default `PartitionKeyCompatibilityMode.V2AuthenticatedClaimsAndNormalizedIp` mode in `RateLimitingMiddlewareOptions.ResolveDefaultPartitionKey`, which reads `TenantClaimTypes` (`["tenant_id", "tid", "company_id"]`) and `UserClaimTypes` (`["sub", ClaimTypes.NameIdentifier, "uid"]`) from authenticated claims before falling back to `ClientIpNormalizer` (or supply a custom `PartitionKeyResolver` only when a trusted gateway strips and injects tenant headers).
 
 ### 5. Window Boundary Burst Leaking
 - **Symptom:** Traffic spikes up to 2x the permit quota during discrete minute boundary transitions.

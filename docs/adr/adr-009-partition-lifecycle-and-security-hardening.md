@@ -13,7 +13,7 @@ During comprehensive red-team and forensic security analysis of the rate limitin
 2. **Redis Lua Millisecond Collision Bypass (CWE-362)**: The distributed sliding window Lua script stored events in a Redis Sorted Set (`ZSET`) where both the score and the member were derived from the current millisecond timestamp (`now_ms`). Concurrent requests arriving from multiple pods at the identical millisecond timestamp collapsed into a single ZSET member, allowing excess requests to slip through uncounted.
 3. **Integer Wrap-Around Quota Bypass (CWE-190)**: Naive addition checks (`count + permits <= limit`) were vulnerable to integer overflow under large adversarial `permits` requests, wrapping around to negative values and bypassing quotas.
 4. **Concurrency Limiter Double-Disposal Exploit (CWE-675)**: If a caller invoked `lease.Dispose()` multiple times on a lease returned by `ConcurrencyRateLimiter`, the permit counter could be decremented repeatedly below its true baseline, effectively creating unauthorized concurrency slots.
-5. **IETF RFC 9651 Quota Reporting Compliance**: Downstream HTTP clients and API gateways require visibility into the total quota limit via standard `X-RateLimit-Limit`. Previously, `RateLimitLease` carried only `RemainingPermits`, forcing the middleware to report `PermitCost` instead of the policy limit.
+5. **Policy Quota Reporting (`X-RateLimit-Limit`)**: Downstream HTTP clients and API gateways require visibility into the total quota limit via `X-RateLimit-Limit` (alongside `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` defined in `RateLimitingHeaders`). Previously, `RateLimitLease` carried only `RemainingPermits`, forcing the middleware to report `PermitCost` instead of the policy limit. *(Note: `RateLimitingHeaders` intentionally emits the `X-RateLimit-*` family and `Retry-After`, not unprefixed IETF `RateLimit-*` headers or RFC 9651 Structured Field dictionaries.)*
 
 ## Decision
 We implement a comprehensive security hardening and partition lifecycle architecture across all packages in `EricksonLopez.RateLimiting` v1.0.0:
@@ -49,7 +49,7 @@ We implement a comprehensive security hardening and partition lifecycle architec
 
 5. **Quota Metadata (`RateLimitLease.Limit`)**:
    - Enhanced `RateLimitLease` with an optional `int? Limit = null` property and matching factory overloads.
-   - `RateLimitingMiddleware` reads `lease.Limit ?? _options.PermitCost` when injecting `X-RateLimit-Limit`, fulfilling IETF RFC 9651 standard semantics.
+   - `RateLimitingMiddleware` reads `lease.Limit ?? _options.PermitCost` when injecting `X-RateLimit-Limit` (alongside `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` via `RateLimitingHeaders`; these use `X-RateLimit-*` naming rather than unprefixed IETF `RateLimit-*` or RFC 9651 Structured Fields).
 
 6. **Lua Command Modernization**:
    - Updated Redis Token Bucket script from deprecated `HMSET` to `HSET` and clamped arithmetic to eliminate division-by-zero crashes on zero replenishment durations.

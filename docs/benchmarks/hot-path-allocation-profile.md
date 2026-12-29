@@ -25,7 +25,7 @@ public readonly record struct RateLimitLease(
     int? Limit = null) : IDisposable
 ```
 
-Passed entirely via CPU registers and stack frames, it ensures zero heap allocation per request check. The optional `DisposeAction` allows `ConcurrencyRateLimiter` to release concurrency slots deterministically without requiring heap-allocated state machines. The `Limit` property carries policy quota metadata for IETF RFC 9651 reporting without runtime lookups.
+Passed entirely via CPU registers and stack frames, it ensures zero heap allocation per request check. The optional `DisposeAction` allows `ConcurrencyRateLimiter` to release concurrency slots deterministically without requiring heap-allocated state machines. The `Limit` property carries policy quota metadata for `X-RateLimit-Limit` header reporting without runtime lookups.
 
 In contrast, standard alternatives (e.g. `System.Threading.RateLimiting` in BCL and `RedisRateLimiting`) allocate reference-type classes (`RateLimitLease` class instances) on each request, inducing continuous Gen 0 churn.
 

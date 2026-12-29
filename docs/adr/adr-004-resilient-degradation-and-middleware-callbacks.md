@@ -28,7 +28,7 @@ We implement an explicit fail-safe degradation lifecycle and configurable delega
 
 3. **Rejection Customization (`OnRejected`)**:
    - When a lease is rejected (`lease.IsAcquired == false`):
-     - `X-RateLimit-Limit`: The total permit quota allocated for the active policy, extracted from `RateLimitLease.Limit` (introduced in v1.0.0 for IETF RFC 9651 compliance). If `lease.Limit` is null, it falls back to `RateLimitingMiddlewareOptions.PermitCost`.
+     - `X-RateLimit-Limit`: The total permit quota allocated for the active policy, extracted from `RateLimitLease.Limit` (introduced in v1.0.0 for quota reporting via `RateLimitingHeaders`; note that `RateLimitingHeaders` emits `X-RateLimit-*` + `Retry-After`, not unprefixed IETF `RateLimit-*` or RFC 9651 Structured Fields). If `lease.Limit` is null, it falls back to `RateLimitingMiddlewareOptions.PermitCost`.
      - `X-RateLimit-Remaining`: The remaining permits in the active window from `RateLimitLease.RemainingPermits`.
      - `X-RateLimit-Reset`: Unix epoch seconds of when the window resets, from `RateLimitLease.ResetTime`.
      - `Retry-After`: Seconds until retry is safe, computed from `RateLimitLease.RetryAfter`.

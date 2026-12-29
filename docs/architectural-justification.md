@@ -85,7 +85,7 @@ public readonly record struct RateLimitLease(
     Action? DisposeAction = null,
     int? Limit = null) : IDisposable
 ```
-Passed via CPU registers and stack frames, it ensures **0 bytes allocated** per request check, even under 100,000+ requests per second. The optional `DisposeAction` enables deterministic concurrency slot release for `ConcurrencyRateLimiter` without heap allocation — `Dispose()` is an inlined no-op when `DisposeAction` is `null`. The `Limit` property allows downstream middleware to report configured window quotas according to IETF RFC 9651 (`X-RateLimit-Limit`) without requiring separate policy introspection.
+Passed via CPU registers and stack frames, it ensures **0 bytes allocated** per request check, even under 100,000+ requests per second. The optional `DisposeAction` enables deterministic concurrency slot release for `ConcurrencyRateLimiter` without heap allocation — `Dispose()` is an inlined no-op when `DisposeAction` is `null`. The `Limit` property allows downstream middleware to report configured window quotas via `RateLimitingHeaders.Limit` (`X-RateLimit-Limit`, alongside `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After`) without requiring separate policy introspection.
 
 ### Invariant 3: Railway-Oriented Resilience (`Result<RateLimitLease>`)
 > *Storage partition failures (e.g. Redis timeouts) MUST NOT throw unhandled exceptions in the HTTP pipeline.*
@@ -132,7 +132,7 @@ All configurations, Redis scripting, and options are trim-safe and verified agai
 
 ## 5. Conclusion
 
-`EricksonLopez.RateLimiting` satisfies all criteria of Principles 14 and 15. It defends mission-critical invariants that standard .NET BCL cannot satisfy, justifying its permanent, autonomous position in Tier 4 of the EricksonLopez platform.
+`EricksonLopez.RateLimiting` satisfies all criteria of Principles 14 and 15. It defends mission-critical invariants that standard .NET BCL cannot satisfy, justifying its permanent, autonomous position in the ecosystem's edge protection layer (conceptual Tier 4 in local architecture diagrams; cataloged under Tier `L2` Cross-Cutting & Presentation on the ecosystem portal).
 
 ## 6. Associated Architectural Decision Records
 
