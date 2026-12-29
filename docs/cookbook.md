@@ -52,10 +52,10 @@ app.UseDefensiveLockout();
 app.UseHttpRateLimiting();
 
 app.MapPost("/api/auth/login", () => Results.Ok(new { status = "Authenticated" }))
-   .RequireRateLimiting("login-protection");
+   .RequireDistributedRateLimiting("login-protection");
 
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }))
-   .DisableRateLimiting();
+   .DisableDistributedRateLimiting();
 
 app.Run();
 ```
@@ -65,7 +65,7 @@ app.Run();
 
 ### Best Practices
 - Register `app.UseDefensiveLockout()` before `app.UseHttpRateLimiting()` so locked attackers are short-circuited without consuming general rate-limit dictionary capacity.
-- Exclude Kubernetes readiness probes via `ExcludedPathPrefixes` (`/health`) and `.DisableRateLimiting()`.
+- Exclude Kubernetes readiness probes via `ExcludedPathPrefixes` (`/health`) and `.DisableDistributedRateLimiting()`.
 
 ### Common Pitfalls
 - Reading unvalidated `X-Forwarded-For` headers directly inside `PartitionKeyResolver` without configuring `ForwardedHeadersMiddleware` allows trivial IP spoofing.
@@ -173,7 +173,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseHttpRateLimiting();
-app.MapGet("/api/orders", () => Results.Ok()).RequireRateLimiting("orders");
+app.MapGet("/api/orders", () => Results.Ok()).RequireDistributedRateLimiting("orders");
 app.Run();
 ```
 

@@ -753,7 +753,7 @@ builder.Services.AddRateLimiting(
 var app = builder.Build();
 app.UseDefensiveLockout();
 app.UseHttpRateLimiting();
-app.MapGet("/api/items", () => Results.Ok()).RequireRateLimiting("api");
+app.MapGet("/api/items", () => Results.Ok()).RequireDistributedRateLimiting("api");
 ```
 
 ### 8. Best Practices

@@ -66,7 +66,7 @@ This guide consolidates all breaking changes, dependency upgrades, behavioral re
    using Microsoft.AspNetCore.Http;
 
    app.UseHttpRateLimiting();
-   app.MapGet("/orders", () => Results.Ok()).RequireRateLimiting("orders-policy");
+   app.MapGet("/orders", () => Results.Ok()).RequireDistributedRateLimiting("orders-policy");
    ```
 
 4. **Adopt Zero-Allocation Synchronous Fast Path Where Applicable**

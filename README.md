@@ -328,9 +328,9 @@ app.UseHttpRateLimiting();
 // Protected endpoint
 app.MapGet("/api/data", () => Results.Ok(new { message = "Protected payload" }));
 
-// Unprotected endpoint (exempt from rate limiting)
+// Unprotected endpoint (exempt from rate limiting; use DisableDistributedRateLimiting when Microsoft.AspNetCore.Builder is imported)
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }))
-   .DisableRateLimiting();
+   .DisableDistributedRateLimiting();
 
 app.Run();
 ```
@@ -455,7 +455,7 @@ builder.Services.AddHttpRateLimiting(options =>
 
 ### Use Case 1: Multi-Tier API Gateway with Named Policies & Endpoint Routing
 
-An API Gateway serving public consumers, authenticated subscribers, and internal partners. Using `AddRateLimiting(policies => ...)`, platform engineers configure strict quotas for public endpoints (`AddFixedWindow`), smooth burst quotas for subscribers (`AddSlidingWindow`), and high-burst limits for streaming clients (`AddTokenBucket`), applying them cleanly with `.RequireRateLimiting("policy")`.
+An API Gateway serving public consumers, authenticated subscribers, and internal partners. Using `AddRateLimiting(policies => ...)`, platform engineers configure strict quotas for public endpoints (`AddFixedWindow`), smooth burst quotas for subscribers (`AddSlidingWindow`), and high-burst limits for streaming clients (`AddTokenBucket`), applying them cleanly with `.RequireDistributedRateLimiting("policy")` (or `.RequireRateLimiting("policy")` when `Microsoft.AspNetCore.Builder` is not imported).
 
 ```csharp
 builder.Services.AddRateLimiting(policies =>
@@ -476,8 +476,8 @@ builder.Services.AddRateLimiting(policies =>
     policies.SetDefaultPolicy("public");
 });
 
-app.MapGet("/api/public", () => Results.Ok()).RequireRateLimiting("public");
-app.MapGet("/api/secure", () => Results.Ok()).RequireRateLimiting("authenticated");
+app.MapGet("/api/public", () => Results.Ok()).RequireDistributedRateLimiting("public");
+app.MapGet("/api/secure", () => Results.Ok()).RequireDistributedRateLimiting("authenticated");
 ```
 
 ### Use Case 2: Multi-Tenant SaaS Isolation & Hierarchical Partitioning
@@ -707,9 +707,9 @@ builder.Services.AddRateLimiting(policies =>
     policies.SetDefaultPolicy("tier-free");
 });
 
-app.MapGet("/api/free", () => Results.Ok()).RequireRateLimiting("tier-free");
-app.MapGet("/api/pro", () => Results.Ok()).RequireRateLimiting("tier-pro");
-app.MapGet("/api/unlimited", () => Results.Ok()).DisableRateLimiting();
+app.MapGet("/api/free", () => Results.Ok()).RequireDistributedRateLimiting("tier-free");
+app.MapGet("/api/pro", () => Results.Ok()).RequireDistributedRateLimiting("tier-pro");
+app.MapGet("/api/unlimited", () => Results.Ok()).DisableDistributedRateLimiting();
 ```
 
 ---
@@ -933,7 +933,7 @@ stateDiagram-v2
 | **Infrastructure Faults** | Crashing the HTTP pipeline with unhandled 500 errors when Redis is down. | Configuring `FailClosed = false` with `OnRedisFailure` alerting and diagnostic headers. |
 | **Time Testing** | Inserting `Task.Delay(1000)` into unit tests to wait for window reset. | Injecting `FakeTimeProvider` and advancing time deterministically via `fakeTime.Advance()`. |
 | **Struct Initialization** | Returning `default(RateLimitLease)` with uninitialized properties. | Using factory methods `RateLimitLease.Successful(...)`, `RateLimitLease.Rejected(...)`, or official limiter contracts. |
-| **Health Checks** | Applying rate limiting to infrastructure probes and liveness endpoints. | Exempting internal endpoints explicitly via `.DisableRateLimiting()`. |
+| **Health Checks** | Applying rate limiting to infrastructure probes and liveness endpoints. | Exempting internal endpoints explicitly via `.DisableDistributedRateLimiting()` (or `.DisableRateLimiting()`). |
 
 ---
 

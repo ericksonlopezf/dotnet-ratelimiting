@@ -6,6 +6,7 @@
 dotnet add package EricksonLopez.RateLimiting
 dotnet add package EricksonLopez.RateLimiting.AspNetCore
 dotnet add package EricksonLopez.RateLimiting.Redis
+dotnet add package Microsoft.Extensions.DependencyInjection
 ```
 
 ## 2. Minimal In-Memory Setup
@@ -39,5 +40,5 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
 app.UseHttpRateLimiting();
-app.MapGet("/orders", () => Results.Ok()).RequireRateLimiting("orders-policy");
+app.MapGet("/orders", () => Results.Ok()).RequireDistributedRateLimiting("orders-policy");
 ```
